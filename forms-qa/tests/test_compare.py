@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -40,7 +41,7 @@ class CompareEvidenceTest(unittest.TestCase):
         self.assertIn(before, original)
         document.write_text(original.replace(before, after))
 
-    def test_matches_and_publishes_only_target(self):
+    def test_matches_and_publishes_target_and_downloads(self):
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         with ZipFile(self.output) as bundle:
@@ -53,6 +54,8 @@ class CompareEvidenceTest(unittest.TestCase):
                     "staging/form.pdf",
                     "training/form.xml",
                     "training/form.pdf",
+                    "staging/submission.zip",
+                    "training/submission.zip",
                     "test-input/sample-abstract.pdf",
                 },
             )
@@ -67,6 +70,25 @@ class CompareEvidenceTest(unittest.TestCase):
             self.assertNotIn(b"training.example.invalid", review_xml)
             self.assertNotIn(b"Example cover", review_xml)
             self.assertIn(b"123-sample-abstract.pdf", review_xml)
+
+    def test_copies_each_download_unchanged(self):
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with ZipFile(self.output) as bundle:
+            report = json.loads(bundle.read("comparison.json"))
+            for env in ("staging", "training"):
+                original = (self.case.parent / f"{env}-download.zip").read_bytes()
+                self.assertEqual(bundle.read(f"{env}/submission.zip"), original)
+                self.assertEqual(
+                    report["downloads"][env]["sha256"], sha256(original).hexdigest()
+                )
+
+    def test_rejects_download_that_is_not_a_zip(self):
+        (self.case.parent / "staging-download.zip").write_bytes(b"not a zip")
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("staging download is not a ZIP file", result.stdout)
+        self.assertFalse(self.output.exists())
 
     def test_detects_value_difference_even_when_both_documents_validate(self):
         self.replace_training("application/pdf", "text/plain")

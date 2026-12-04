@@ -61,14 +61,16 @@ def read_case(path):
         if not isinstance(excerpt, str) or not excerpt.strip():
             raise EvidenceError("Each expected PDF excerpt must be a nonempty string.")
     for env in ENVIRONMENTS:
-        require_fields(case[env], env, ("receipt", "xml", "pdf"), ("archive",))
+        require_fields(
+            case[env], env, ("receipt", "xml", "pdf", "download"), ("archive",)
+        )
         if any(
             not isinstance(value, str) or not value.strip()
             for value in case[env].values()
         ):
             raise EvidenceError(f"{env} fields must be nonempty strings.")
-        if case["attachments"] and "archive" not in case[env]:
-            raise EvidenceError(f"Supply the {env} download ZIP in its archive field.")
+        # Check upload bytes in the download unless the provider nests another ZIP.
+        case[env].setdefault("archive", case[env]["download"])
     if any(
         not isinstance(item, str) or not item.strip() for item in case["attachments"]
     ):
@@ -241,6 +243,17 @@ def check_attachments(forms, case, root):
     return report, samples
 
 
+def read_download(path, env):
+    """Copy the provider's ZIP unchanged so reviewers see what each system returns."""
+    try:
+        with ZipFile(path) as archive:
+            if archive.testzip() is not None:
+                raise EvidenceError(f"{env} download ZIP has a corrupt member.")
+    except BadZipFile as error:
+        raise EvidenceError(f"{env} download is not a ZIP file.") from error
+    return path.read_bytes()
+
+
 def form_signature(element):
     """Preserve qualified names, order, values and whitespace in leaf answers."""
     children = list(element)
@@ -264,6 +277,9 @@ def compare(etree, case, root):
     pdfs = {
         env: check_pdf(root / case[env]["pdf"], case["pdf_contains"], env)
         for env in ENVIRONMENTS
+    }
+    downloads = {
+        env: read_download(root / case[env]["download"], env) for env in ENVIRONMENTS
     }
     attachments, samples = check_attachments(forms, case, root)
 
@@ -310,6 +326,13 @@ def compare(etree, case, root):
         "receipts": {env: case[env]["receipt"] for env in ENVIRONMENTS},
         "xsd": Path(case["schema"]).name,
         "xsd_sha256": sha256((root / case["schema"]).read_bytes()).hexdigest(),
+        "downloads": {
+            env: {
+                "file": Path(case[env]["download"]).name,
+                "sha256": sha256(downloads[env]).hexdigest(),
+            }
+            for env in ENVIRONMENTS
+        },
         "xml_matches": True,
         "checked_pdf_excerpts_per_environment": len(case["pdf_contains"]),
         "redacted_attachment_locations": locations,
@@ -320,6 +343,7 @@ def compare(etree, case, root):
     for env in ENVIRONMENTS:
         files[f"{env}/form.xml"] = review_xml[env]
         files[f"{env}/form.pdf"] = pdfs[env]
+        files[f"{env}/submission.zip"] = downloads[env]
     files.update({f"test-input/{name}": content for name, content in samples.items()})
     return files, report
 
@@ -328,9 +352,7 @@ def package(case, root, output, files):
     inputs = [root / case["schema"], *(root / path for path in case["attachments"])]
     for env in ENVIRONMENTS:
         inputs.extend(
-            root / case[env][key]
-            for key in ("xml", "pdf", "archive")
-            if key in case[env]
+            root / case[env][key] for key in ("xml", "pdf", "download", "archive")
         )
     if output.resolve() in {path.resolve() for path in inputs}:
         raise EvidenceError("Choose an output ZIP path separate from the source files.")
@@ -342,9 +364,14 @@ def package(case, root, output, files):
         "",
         *(f"- {env.title()} receipt: {case[env]['receipt']}" for env in ENVIRONMENTS),
         "",
+        "Each environment folder has submission.zip, the unchanged download from that",
+        "system with its application XML, form PDFs and attachments. Its hash is in",
+        "comparison.json. form.xml and form.pdf are the reviewed form on its own, for",
+        "a side-by-side comparison.",
+        "",
         "Both target XML files passed the configured XSD and matched after the allowances",
-        "recorded in comparison.json. Attachment storage URLs in these copies are redacted.",
-        "Only the selected form and synthetic upload inputs are included.",
+        "recorded in comparison.json. Attachment storage URLs are redacted in form.xml",
+        "but not in submission.zip.",
         "",
     ]
     output.parent.mkdir(parents=True, exist_ok=True)

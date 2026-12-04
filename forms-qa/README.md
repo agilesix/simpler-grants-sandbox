@@ -38,16 +38,17 @@ For a real QA comparison, use the original Grants.gov XSD for the form edition.
    Set `schema` to the published form XSD. Put URL-named XSD imports next to
    it with their published filenames, or keep a local schema set with valid
    relative imports. The helper resolves these locally.
-3. Set each environment's `receipt`, `xml` and `pdf`. Paths are relative to
-   the case JSON, and absolute paths also work. For attachments, list the
-   original synthetic input files in the target XML's order and set each
-   environment's `archive` to the ZIP containing its submitted file bytes.
-   If the provider download wraps the files in another ZIP, use the inner
-   archive. Choose one or two `pdf_contains` excerpts that demonstrate the
+3. Set each environment's `receipt`, `xml`, `pdf` and `download`. Paths are
+   relative to the case JSON, and absolute paths also work. `download` is the
+   submission ZIP exactly as each system returned it. For attachments, list the
+   original synthetic input files in the target XML's order. The helper finds
+   the submitted file bytes in `download`. If the provider wraps the files in
+   another ZIP, extract it and set that environment's `archive` to the inner
+   ZIP. Choose one or two `pdf_contains` excerpts that demonstrate the
    intended answer or filename. An empty list checks that both PDFs can be read.
 4. Run the command above with the new case path and output filename. Read
    `comparison.json` and the two PDFs. On the QA ticket, link both submissions,
-   attach the target-only ZIP and link the two PDFs individually. Call out
+   attach the review ZIP and link the two PDFs individually. Call out
    expected differences and any remaining coverage gaps. Track the ticket in
    [the forms QA tracker](https://github.com/HHS/simpler-grants-gov/issues/13499).
 
@@ -62,8 +63,12 @@ listed uploads. PDF evidence covers the requested excerpts and warrants
 visual inspection when layout matters.
 
 The review ZIP contains the target PDFs, target XML, test uploads, a README
-and a JSON report. It labels the declared receipts and records the XSD
-filename and hash. It replaces attachment storage locations in the XML copies.
+and a JSON report. It also has each system's unchanged submission ZIP
+(`staging/submission.zip` and `training/submission.zip`), so reviewers can see
+the full download: envelope XML, attachments and PDF. It labels the declared
+receipts and records the XSD filename and hash plus each download's hash. It
+replaces attachment storage locations in `form.xml`, but the submission ZIPs
+keep the original locations and every form in the application.
 The helper works with local inputs and uses the receipt labels you provide.
 Review the files for synthetic data and approved content before publishing.
 
