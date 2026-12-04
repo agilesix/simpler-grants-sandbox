@@ -1,0 +1,402 @@
+"""Compare a form from two synthetic submissions and build its QA ZIP."""
+
+import argparse
+import base64
+import json
+import re
+import subprocess
+import tempfile
+from contextlib import ExitStack
+from hashlib import sha1, sha256
+from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+
+VERSION = "0.1.0"
+ENVIRONMENTS = ("staging", "training")
+ATT = "{http://apply.grants.gov/system/Attachments-V1.0}"
+GLOBAL = "{http://apply.grants.gov/system/Global-V1.0}"
+REDACTED_LOCATION = "urn:form-qa:attachment-reference"
+
+
+class EvidenceError(Exception):
+    pass
+
+
+class Arguments(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"error: {json.dumps(message)}")
+        print('help: "Use --case <case.json> --out <evidence.zip>. See --help."')
+        raise SystemExit(2)
+
+
+def read_case(path):
+    def require_fields(obj, label, required, optional=()):
+        if not isinstance(obj, dict):
+            raise EvidenceError(f"{label} must be an object.")
+        missing = set(required) - obj.keys()
+        unknown = obj.keys() - set(required) - set(optional)
+        if missing or unknown:
+            raise EvidenceError(
+                f"{label} fields: missing {sorted(missing)}, unknown {sorted(unknown)}."
+            )
+
+    case = json.loads(path.read_text(encoding="utf-8"))
+    require_fields(
+        case,
+        "Case",
+        ("title", "form", "schema", *ENVIRONMENTS),
+        ("pdf_contains", "attachments", "expected_differences"),
+    )
+    case.setdefault("pdf_contains", [])
+    case.setdefault("attachments", [])
+    case.setdefault("expected_differences", [])
+    for key in ("title", "form", "schema"):
+        if not isinstance(case[key], str) or not case[key].strip():
+            raise EvidenceError(f"Case {key} must be a nonempty string.")
+    for key in ("pdf_contains", "attachments", "expected_differences"):
+        if not isinstance(case[key], list):
+            raise EvidenceError(f"Case {key} must be an array.")
+    for excerpt in case["pdf_contains"]:
+        if not isinstance(excerpt, str) or not excerpt.strip():
+            raise EvidenceError("Each expected PDF excerpt must be a nonempty string.")
+    for env in ENVIRONMENTS:
+        require_fields(case[env], env, ("receipt", "xml", "pdf"), ("archive",))
+        if any(
+            not isinstance(value, str) or not value.strip()
+            for value in case[env].values()
+        ):
+            raise EvidenceError(f"{env} fields must be nonempty strings.")
+        if case["attachments"] and "archive" not in case[env]:
+            raise EvidenceError(f"Supply the {env} download ZIP in its archive field.")
+    if any(
+        not isinstance(item, str) or not item.strip() for item in case["attachments"]
+    ):
+        raise EvidenceError("Each attachment must be a nonempty path.")
+    for entry in case["expected_differences"]:
+        require_fields(
+            entry, "Expected difference", ("element", *ENVIRONMENTS, "reason")
+        )
+        if any(
+            not isinstance(value, str) or not value.strip() for value in entry.values()
+        ):
+            raise EvidenceError("Expected difference fields must be nonempty strings.")
+        if entry["staging"] == entry["training"]:
+            raise EvidenceError(
+                "Expected differences must specify two different values."
+            )
+    return case
+
+
+def load_schema(etree, path):
+    """Use the local Grants.gov schema set, including imports named by URL."""
+
+    class LocalImports(etree.Resolver):
+        def resolve(self, url, public_id, context):
+            parsed = urlsplit(url)
+            if parsed.scheme in ("http", "https"):
+                name = Path(unquote(parsed.path)).name
+                return self.resolve_filename(str(path.parent / name), context)
+            return None
+
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    parser.resolvers.add(LocalImports())
+    try:
+        schema = etree.parse(str(path), parser)
+        if schema.docinfo.doctype:
+            raise EvidenceError("The XSD must not contain a document type declaration.")
+        return etree.XMLSchema(schema)
+    except (OSError, etree.XMLSyntaxError, etree.XMLSchemaParseError) as error:
+        raise EvidenceError(
+            f"Could not load {path.name}. Check the XSD and put its imports beside it."
+        ) from error
+
+
+def one(elements, label):
+    values = list(elements)
+    if len(values) != 1:
+        raise EvidenceError(f"Expected one {label}, found {len(values)}.")
+    return values[0]
+
+
+def load_form(etree, source, qname, schema, env):
+    parser = etree.XMLParser(
+        resolve_entities=False,
+        no_network=True,
+        remove_comments=True,
+        remove_pis=True,
+    )
+    tree = etree.parse(str(source), parser)
+    if tree.docinfo.doctype:
+        raise EvidenceError(f"{env} XML must not contain a document type declaration.")
+    form = one(tree.iter(qname), f"{env} target form {qname}")
+    if not schema.validate(form):
+        problem = schema.error_log.last_error
+        where = f" at {problem.path}" if problem is not None and problem.path else ""
+        raise EvidenceError(f"{env} target XML failed the configured XSD{where}.")
+    form.tail = None
+    return form
+
+
+def compact(text):
+    return " ".join(text.split())
+
+
+def check_pdf(path, excerpts, env):
+    pdf = path.read_bytes()
+    if not pdf.startswith(b"%PDF-"):
+        raise EvidenceError(f"{env} completed form is not a PDF.")
+    try:
+        proc = subprocess.run(
+            ["pdftotext", "-layout", "-", "-"],
+            input=pdf,
+            capture_output=True,
+            check=True,
+        )
+    except FileNotFoundError as error:
+        raise EvidenceError(
+            "Install Poppler (pdftotext) to check the completed PDFs."
+        ) from error
+    except subprocess.CalledProcessError as error:
+        raise EvidenceError(
+            f"Could not extract text from the {env} completed PDF."
+        ) from error
+    for index, excerpt in enumerate(excerpts, 1):
+        if compact(excerpt) not in compact(proc.stdout.decode("utf-8")):
+            raise EvidenceError(
+                f"{env} completed PDF is missing expected excerpt {index}."
+            )
+    return pdf
+
+
+def check_attachments(forms, case, root):
+    paths = [root / path for path in case["attachments"]]
+    names = [path.name for path in paths]
+    if len(set(names)) != len(names):
+        raise EvidenceError("Test uploads need distinct filenames.")
+    filenames = {env: list(form.iter(ATT + "FileName")) for env, form in forms.items()}
+    for env in ENVIRONMENTS:
+        if len(filenames[env]) != len(paths):
+            raise EvidenceError(
+                f"{env} XML has {len(filenames[env])} attachments; expected {len(paths)}."
+            )
+
+    report = []
+    samples = {}
+    with ExitStack() as stack:
+        archives = (
+            {
+                env: stack.enter_context(ZipFile(root / case[env]["archive"]))
+                for env in ENVIRONMENTS
+            }
+            if paths
+            else {}
+        )
+        for index, path in enumerate(paths, 1):
+            contents = path.read_bytes()
+            samples[path.name] = contents
+            observed = {}
+            for env in ENVIRONMENTS:
+                element = filenames[env][index - 1]
+                name = element.text or ""
+                expected = re.escape(path.name)
+                pattern = expected if env == "staging" else rf"(?:[0-9]+-)?{expected}"
+                if re.fullmatch(pattern, name) is None:
+                    raise EvidenceError(
+                        f"{env} attachment {index} has a different filename or order."
+                    )
+                archive = archives[env]
+                candidates = []
+                for info in archive.infolist():
+                    filename = PurePosixPath(info.filename).name
+                    # Training can also prefix the archive member with its form and field.
+                    if not info.is_dir() and (
+                        filename == name
+                        or (env == "training" and filename.endswith("-" + name))
+                    ):
+                        candidates.append(info)
+                member = one(candidates, f"{env} ZIP member for attachment {index}")
+                if archive.read(member) != contents:
+                    raise EvidenceError(
+                        f"{env} attachment {index} bytes differ from the test input."
+                    )
+                checksum = one(
+                    element.getparent().iterchildren(GLOBAL + "HashValue"),
+                    f"{env} checksum for attachment {index}",
+                )
+                expected_hash = base64.b64encode(
+                    sha1(contents, usedforsecurity=False).digest()
+                ).decode("ascii")
+                if (checksum.get(GLOBAL + "hashAlgorithm"), checksum.text) != (
+                    "SHA-1",
+                    expected_hash,
+                ):
+                    raise EvidenceError(
+                        f"{env} attachment {index} XML checksum did not match."
+                    )
+                observed[env] = name
+            report.append(
+                {"input": path.name, "sha256": sha256(contents).hexdigest(), **observed}
+            )
+    return report, samples
+
+
+def form_signature(element):
+    """Preserve qualified names, order, values and whitespace in leaf answers."""
+    children = list(element)
+    text = element.text or ""
+    tail = element.tail or ""
+    return [
+        element.tag,
+        sorted(element.attrib.items()),
+        "" if children and not text.strip() else text,
+        tail if tail.strip() else "",
+        [form_signature(child) for child in children],
+    ]
+
+
+def compare(etree, case, root):
+    schema = load_schema(etree, root / case["schema"])
+    forms = {
+        env: load_form(etree, root / case[env]["xml"], case["form"], schema, env)
+        for env in ENVIRONMENTS
+    }
+    pdfs = {
+        env: check_pdf(root / case[env]["pdf"], case["pdf_contains"], env)
+        for env in ENVIRONMENTS
+    }
+    attachments, samples = check_attachments(forms, case, root)
+
+    locations = {}
+    for env, form in forms.items():
+        fields = [
+            field
+            for field in form.iter(ATT + "FileLocation")
+            if ATT + "href" in field.attrib
+        ]
+        for field in fields:
+            if not field.get(ATT + "href").strip():
+                raise EvidenceError(f"{env} XML has an empty attachment location.")
+            field.set(ATT + "href", REDACTED_LOCATION)
+        locations[env] = len(fields)
+    # Keep the real submitted filenames and values in the redacted review copies.
+    review_xml = {
+        env: etree.tostring(form, encoding="UTF-8", xml_declaration=True)
+        for env, form in forms.items()
+    }
+
+    for env, form in forms.items():
+        for field, attachment in zip(
+            form.iter(ATT + "FileName"), attachments, strict=True
+        ):
+            field.text = attachment["input"]
+    for difference in case["expected_differences"]:
+        for env, form in forms.items():
+            field = one(
+                form.iter(difference["element"]), f"{env} expected-difference element"
+            )
+            if len(field) or field.text != difference[env]:
+                raise EvidenceError(
+                    f"{env} value did not match the declared expected difference."
+                )
+            field.text = "[expected environment difference]"
+    if form_signature(forms["staging"]) != form_signature(forms["training"]):
+        raise EvidenceError(
+            "Target XML differs after the declared allowances. Check the matched inputs."
+        )
+
+    report = {
+        "form": case["form"],
+        "receipts": {env: case[env]["receipt"] for env in ENVIRONMENTS},
+        "xsd": Path(case["schema"]).name,
+        "xsd_sha256": sha256((root / case["schema"]).read_bytes()).hexdigest(),
+        "xml_matches": True,
+        "checked_pdf_excerpts_per_environment": len(case["pdf_contains"]),
+        "redacted_attachment_locations": locations,
+        "attachments": attachments,
+        "expected_differences": case["expected_differences"],
+    }
+    files = {"comparison.json": json.dumps(report, indent=2) + "\n"}
+    for env in ENVIRONMENTS:
+        files[f"{env}/form.xml"] = review_xml[env]
+        files[f"{env}/form.pdf"] = pdfs[env]
+    files.update({f"test-input/{name}": content for name, content in samples.items()})
+    return files, report
+
+
+def package(case, root, output, files):
+    inputs = [root / case["schema"], *(root / path for path in case["attachments"])]
+    for env in ENVIRONMENTS:
+        inputs.extend(
+            root / case[env][key]
+            for key in ("xml", "pdf", "archive")
+            if key in case[env]
+        )
+    if output.resolve() in {path.resolve() for path in inputs}:
+        raise EvidenceError("Choose an output ZIP path separate from the source files.")
+    if output.suffix.lower() != ".zip":
+        raise EvidenceError("Give the output a .zip extension.")
+
+    readme = [
+        f"# {case['title']}",
+        "",
+        *(f"- {env.title()} receipt: {case[env]['receipt']}" for env in ENVIRONMENTS),
+        "",
+        "Both target XML files passed the configured XSD and matched after the allowances",
+        "recorded in comparison.json. Attachment storage URLs in these copies are redacted.",
+        "Only the selected form and synthetic upload inputs are included.",
+        "",
+    ]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        dir=output.parent, suffix=".zip", delete=False
+    ) as handle:
+        pending = Path(handle.name)
+    try:
+        with ZipFile(pending, "w", ZIP_DEFLATED) as bundle:
+            bundle.writestr("README.md", "\n".join(readme))
+            for name, content in files.items():
+                bundle.writestr(name, content)
+        with ZipFile(pending) as bundle:
+            if bundle.testzip() is not None:
+                raise EvidenceError("Could not verify the evidence ZIP.")
+        pending.replace(output)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def main():
+    parser = Arguments(description=__doc__, allow_abbrev=False)
+    parser.add_argument("-v", "-V", "--version", action="version", version=VERSION)
+    parser.add_argument(
+        "--case", required=True, type=Path, help="Case JSON with local input paths."
+    )
+    parser.add_argument(
+        "--out", required=True, type=Path, help="Destination for the verified QA ZIP."
+    )
+    args = parser.parse_args()
+    try:
+        from lxml import etree
+    except ImportError:
+        print('error: "Install the dependencies in forms-qa/requirements.txt."')
+        return 1
+    try:
+        case = read_case(args.case)
+        root = args.case.resolve().parent
+        files, report = compare(etree, case, root)
+        package(case, root, args.out, files)
+    except EvidenceError as error:
+        print(f"error: {json.dumps(str(error))}")
+        return 1
+    except (OSError, BadZipFile, ValueError, etree.XMLSyntaxError) as error:
+        message = f"Could not read or write a case file ({type(error).__name__}). Check the local input and output paths."
+        print(f"error: {json.dumps(message)}")
+        return 1
+    print("status: matched")
+    print(f"archive: {json.dumps(str(args.out))}")
+    print(f"attachments: {len(report['attachments'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

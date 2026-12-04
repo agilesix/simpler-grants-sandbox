@@ -1,0 +1,117 @@
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = ROOT / "examples" / "project-abstract"
+
+
+class CompareEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.case = shutil.copytree(EXAMPLE, self.root / "case") / "case.json"
+        self.output = self.root / "result.zip"
+
+    def run_helper(self):
+        return subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "compare.py"),
+                "--case",
+                str(self.case),
+                "--out",
+                str(self.output),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+    def replace_training(self, before, after):
+        document = self.case.parent / "training.xml"
+        original = document.read_text()
+        self.assertIn(before, original)
+        document.write_text(original.replace(before, after))
+
+    def test_matches_and_publishes_only_target(self):
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with ZipFile(self.output) as bundle:
+            self.assertEqual(
+                set(bundle.namelist()),
+                {
+                    "README.md",
+                    "comparison.json",
+                    "staging/form.xml",
+                    "staging/form.pdf",
+                    "training/form.xml",
+                    "training/form.pdf",
+                    "test-input/sample-abstract.pdf",
+                },
+            )
+            report = json.loads(bundle.read("comparison.json"))
+            self.assertTrue(report["xml_matches"])
+            self.assertEqual(len(report["attachments"]), 1)
+            self.assertEqual(
+                report["attachments"][0]["training"], "123-sample-abstract.pdf"
+            )
+            review_xml = bundle.read("training/form.xml")
+            self.assertIn(b"urn:form-qa:attachment-reference", review_xml)
+            self.assertNotIn(b"training.example.invalid", review_xml)
+            self.assertNotIn(b"Example cover", review_xml)
+            self.assertIn(b"123-sample-abstract.pdf", review_xml)
+
+    def test_detects_value_difference_even_when_both_documents_validate(self):
+        self.replace_training("application/pdf", "text/plain")
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Target XML differs", result.stdout)
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_invalid_edition_and_preserves_previous_zip(self):
+        self.assertEqual(self.run_helper().returncode, 0)
+        previous = self.output.read_bytes()
+        self.replace_training('FormVersion="1.2"', 'FormVersion="1.1"')
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("failed the configured XSD", result.stdout)
+        self.assertEqual(previous, self.output.read_bytes())
+
+    def test_rejects_changed_upload_bytes(self):
+        archive = self.case.parent / "training-download.zip"
+        with ZipFile(archive, "w") as bundle:
+            bundle.writestr("attachments/123-sample-abstract.pdf", b"different input")
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("bytes differ", result.stdout)
+        self.assertFalse(self.output.exists())
+
+    def test_exact_expected_difference_does_not_hide_a_different_value(self):
+        self.replace_training("application/pdf", "text/plain")
+        manifest = json.loads(self.case.read_text())
+        manifest["expected_differences"] = [
+            {
+                "element": "{http://apply.grants.gov/system/Attachments-V1.0}MimeType",
+                "staging": "application/pdf",
+                "training": "text/plain",
+                "reason": "Synthetic test of an explicitly declared marker.",
+            }
+        ]
+        self.case.write_text(json.dumps(manifest))
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.replace_training("text/plain", "text/html")
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("did not match the declared", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,88 @@
+# Build a form QA evidence package
+
+Use this workflow to compare the same synthetic test case in Simpler.Grants.gov
+staging and Grants.gov Training. A completed package goes on the individual
+form's QA ticket. [Project Abstract](https://github.com/HHS/simpler-grants-gov/issues/13479)
+is the worked review example.
+
+## Try the offline example
+
+Requires Python 3.10 or newer and Poppler's `pdftotext` on PATH.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r forms-qa/requirements.txt
+python forms-qa/compare.py \
+  --case forms-qa/examples/project-abstract/case.json \
+  --out /tmp/project-abstract-example.zip
+unzip -l /tmp/project-abstract-example.zip
+```
+
+The example uses synthetic XML, PDFs, ZIPs, receipts, and a small example
+schema. It demonstrates the workflow without credentials or network access.
+For a real QA comparison, use the original Grants.gov XSD for the form edition.
+
+## Prepare a case for another form
+
+1. Match the synthetic answers, covers, edition and test uploads. Start from
+   the exact submitted receipts if they already exist. The
+   [Training skill](grants-gov-training-submission/SKILL.md) covers finding
+   a package, completing an approved test submission and retrieving its
+   outputs. Retrieve the paired staging output. Use the completed target PDF
+   and submitted XML from each receipt.
+2. Copy the [example case JSON](examples/project-abstract/case.json) into a
+   local evidence directory outside this checkout. Set `form` to the target XML name in
+   `{namespace}element` notation. The XML inputs can be the application
+   envelope or the extracted form. Keep the original downloads intact.
+   Set `schema` to the published form XSD. Put URL-named XSD imports next to
+   it with their published filenames, or keep a local schema set with valid
+   relative imports. The helper resolves these locally.
+3. Set each environment's `receipt`, `xml` and `pdf`. Paths are relative to
+   the case JSON, and absolute paths also work. For attachments, list the
+   original synthetic input files in the target XML's order and set each
+   environment's `archive` to the ZIP containing its submitted file bytes.
+   If the provider download wraps the files in another ZIP, use the inner
+   archive. Choose one or two `pdf_contains` excerpts that demonstrate the
+   intended answer or filename. An empty list checks that both PDFs can be read.
+4. Run the command above with the new case path and output filename. Read
+   `comparison.json` and the two PDFs. On the QA ticket, link both submissions,
+   attach the target-only ZIP and link the two PDFs individually. Call out
+   expected differences and any remaining coverage gaps. Track the ticket in
+   [the forms QA tracker](https://github.com/HHS/simpler-grants-gov/issues/13499).
+
+### What the comparison checks
+
+The helper selects exactly one target form from each XML input and validates
+both against the supplied XSD. It compares qualified element and attribute
+names, order and text. It checks declared upload names and order, ZIP bytes
+and XML checksums. A numeric Training prefix is allowed only after the
+corresponding file and its checksum match. Archive verification covers the
+listed uploads. PDF evidence covers the requested excerpts and warrants
+visual inspection when layout matters.
+
+The review ZIP contains the target PDFs, target XML, test uploads, a README
+and a JSON report. It labels the declared receipts and records the XSD
+filename and hash. It replaces attachment storage locations in the XML copies.
+The helper works with local inputs and uses the receipt labels you provide.
+Review the files for synthetic data and approved content before publishing.
+
+If a verified environment-specific value differs, declare the exact values
+and why in the case JSON. This works for a unique leaf element and fails if a
+value changes from what you recorded. The report retains the declared pair.
+
+```json
+"expected_differences": [
+  {
+    "element": "{namespace}FundingOpportunityNumber",
+    "staging": "STAGING-OPP",
+    "training": "TRAINING-OPP",
+    "reason": "These two opportunities use different identifiers."
+  }
+]
+```
+
+The command reports an error and exits nonzero when either schema rejects the
+target, an expected PDF excerpt or attachment is missing, or the XML differs
+beyond the recorded allowances. A failed comparison leaves any existing
+output ZIP intact. Tests run with `python -m unittest discover -s forms-qa/tests`.
