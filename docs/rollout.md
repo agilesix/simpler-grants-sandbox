@@ -3,7 +3,7 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-07T19:08:07.191Z'
+  at: '2026-12-07T19:14:36.646Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
@@ -39,7 +39,7 @@ The five ready staging replays finished December 7. Their QA tickets have both o
 
 EPA's empty Save showed no issues. A missing first name in a partially filled contact showed the expected required-field error. Performance Sites passed the XSD with unchecked Individual values omitted in staging and recorded as No in Training. The two-site replay used U.S. organizational sites. Some staging PDF headers or footers overlap text at page breaks. Use the XML to verify values there.
 
-Of the 25 QA tickets under the [IV&V tracker](https://github.com/HHS/simpler-grants-gov/issues/13499), 23 have evidence ZIPs. The remaining replays need Training references. [Key Contacts](../forms/f683-2-0-sgg.md) needs a four-contact reference ([#13492](https://github.com/HHS/simpler-grants-gov/issues/13492)). [NASA PI and AOR](../forms/f314-1-0-sgg.md) needs a suitable Training package ([#13498](https://github.com/HHS/simpler-grants-gov/issues/13498)).
+Of the 25 QA tickets under the [IV&V tracker](https://github.com/HHS/simpler-grants-gov/issues/13499), 23 have evidence ZIPs. The remaining replays need Training references. [Key Contacts](../forms/f683-2-0-sgg.md) has a prepared four-contact case and candidate Training workspace WS00078995. Check it after sign-in ([#13492](https://github.com/HHS/simpler-grants-gov/issues/13492)). [NASA PI and AOR](../forms/f314-1-0-sgg.md) has a completed staging submission and XSD validation. The legacy Training comparison needs an open package containing the NASA supplemental form ([#13498](https://github.com/HHS/simpler-grants-gov/issues/13498)).
 
 For per-form validation, use the [QA evidence guide](https://github.com/agilesix/simpler-grants-sandbox/blob/455b356a53e7a15633e907dc59577d5a0fde6f94/forms-qa/README.md) to compare staging and Grants.gov Training submissions. Keep both original downloads in the review ZIP and attach the package to the form's GitHub QA ticket. [Sandbox PR #113](https://github.com/agilesix/simpler-grants-sandbox/pull/113).
 
