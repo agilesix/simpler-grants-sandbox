@@ -3,17 +3,19 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-07T18:30:19.190Z'
+  at: '2026-12-07T18:41:12.947Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
 
 ## Milestone 2 QA queue
 
-As of December 7, all ten forms in the [proposed lineup without Key Contacts](../decisions/milestone-2-without-key-contacts.md) have matched evidence attached. The staging replay queue is empty. IV&V owns acceptance on the [QA tracker #13499](https://github.com/HHS/simpler-grants-gov/issues/13499). Mike owns any follow-up comparisons. Confirm which application-coverage rule applies before reporting the milestone as met.
+As of December 7, all ten forms in the [proposed lineup without Key Contacts](../decisions/milestone-2-without-key-contacts.md) have matched evidence attached. The staging replay queue is empty. IV&V owns acceptance on the [QA tracker #13499](https://github.com/HHS/simpler-grants-gov/issues/13499). Mike owns any follow-up comparisons. The [Dec 2 production deployment](https://github.com/HHS/simpler-grants-gov/actions/runs/46959596376) includes all ten install PRs, and each PR links its Grantor1 test. As of the Dec 7 check, all ten QA issues are open with no review comments. Mike and Billy still need to confirm the [coverage counting rule](../receipts/milestone-2-coverage.md) with HHS before reporting the milestone as met.
 
 - **Multiple Attachments:** [Research Plan](../forms/f797-5-0-sgg.md), [Research Training Program Plan](../forms/f798-5-0-sgg.md), [Career Development](../forms/f799-6-0-sgg.md), and [Attachments](../forms/f540-1-2-sgg.md).
 - **SF-424 variants:** [R&R](../forms/f768-5-0-sgg.md), [Individual](../forms/f668-2-0-sgg.md), [Mandatory](../forms/f712-3-0-sgg.md), [R&R Multi-Project Cover](../forms/f769-4-0-sgg.md), [Short Organizational](../forms/f711-3-0-sgg.md), and [SF-424](../forms/f713-4-0-sgg.md).
+
+Narmada also asked whether the staging answers JSON could be included for future reference in her Dec 4 Milestone 1 evidence reply. The current QA packages include both original ZIPs, the completed PDFs, and the XML comparison. Billy owns the JSON follow-up. The [authenticated form read](https://github.com/HHS/simpler-grants-gov/blob/2026.12.02-3/api/src/api/application_alpha/application_route.py#L208-L250) used by the application frontend is a candidate. Confirm the approved staging export and sharing route before adding JSON to the evidence package.
 
 For any new replay, use the same answers and preserve both original downloads. Where filenames repeat, compare each XML field and occurrence with its distinct ZIP entry and checksum. Record any system-set or optional XML difference explicitly. Wait for uploads to finish before saving and check dates and calculated totals after reopening. PDF presentation differences are recorded on the individual issues.
 
