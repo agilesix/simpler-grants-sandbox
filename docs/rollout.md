@@ -3,7 +3,7 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-07T18:41:12.947Z'
+  at: '2026-12-07T18:49:54.679Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
@@ -24,6 +24,18 @@ Use each form record for its live status and next action. After a run, update th
 GitHub owns migration tickets, install PRs and QA tickets. Refresh the form edition from those links and update its checked date. Mark an edition ready to test after confirming the intended form in staging and an available test opportunity. Mark evidence attached after the QA ticket links the matched package, and mark accepted when IV&V confirms it. Keep missing checks visible.
 
 The two proposed lineups share the [Milestone 1 baseline](../receipts/milestone-2-coverage.md). To record a revised proposal, add a Rollout Decision with its milestone link, the form editions it applies to and the baseline as supporting evidence. The view calculates the totals from those records.
+
+## Additional QA replays
+
+These installed forms need QA evidence independently of the Milestone 2 lineup. The five public staging opportunities are live. The original Training downloads, target PDFs, XSDs and 14 uploaded file hashes have been verified. Mike owns the matched staging replays. The staging Login.gov test session expired, so sign-in is the immediate prerequisite. Prefill and deferred cases stay tracked separately.
+
+1. [EPA Key Contacts](../forms/f674-2-0-sgg.md) — Use corrected Training GRANT00869122. Check all four roles and the nine optional answers on Save and reopen.
+2. [Performance Sites](../forms/f723-4-0-sgg.md) — Use Training GRANT00868558 for the two-site comparison. Record the foreign-site and individual cases separately.
+3. [R&R Senior/Key Person Profile](../forms/f772-3-0-sgg.md) — Use Training GRANT00868560. Verify the PD/PI and additional person answers and the four files.
+4. [R&R Senior/Key Person Profile Expanded](../forms/f774-4-0-sgg.md) — Use Training GRANT00868561. Verify the two archived files and keep any additional QA scenarios explicit.
+5. [NSF Senior/Key Person Profile Expanded](../forms/f828-3-3-sgg.md) — Use Training GRANT00868562. Verify the PD/PI and additional person attachment groups and all eight file hashes.
+
+[Key Contacts](../forms/f683-2-0-sgg.md) still needs a four-contact reference, and [NASA PI and AOR](../forms/f314-1-0-sgg.md) still needs a suitable Training reference. Use the eight rebuilt earlier packages and the ten Milestone 2 packages already attached on GitHub.
 
 For per-form validation, use the [QA evidence guide](https://github.com/agilesix/simpler-grants-sandbox/blob/455b356a53e7a15633e907dc59577d5a0fde6f94/forms-qa/README.md) to compare staging and Grants.gov Training submissions. Keep both original downloads in the review ZIP and attach the package to the form's GitHub QA ticket. [Sandbox PR #113](https://github.com/agilesix/simpler-grants-sandbox/pull/113).
 
