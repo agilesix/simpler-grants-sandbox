@@ -19,18 +19,18 @@ python forms-qa/compare.py \
 unzip -l /tmp/project-abstract-example.zip
 ```
 
-The example uses synthetic XML, PDFs, ZIPs, receipts, and a small example
+The example uses synthetic XML, PDFs, ZIPs, and a small example
 schema. It demonstrates the workflow without credentials or network access.
 For a real QA comparison, use the original Grants.gov XSD for the form edition.
 
 ## Prepare a case for another form
 
 1. Match the synthetic answers, covers, edition and test uploads. Start from
-   the exact submitted receipts if they already exist. The
+   the exact submissions if they already exist. The
    [Training skill](grants-gov-training-submission/SKILL.md) covers finding
    a package, completing an approved test submission and retrieving its
    outputs. Retrieve the paired staging output. Use the completed target PDF
-   and submitted XML from each receipt.
+   and submitted XML from each submission.
 2. Copy the [example case JSON](examples/project-abstract/case.json) into a
    local evidence directory outside this checkout. Set `form` to the target XML name in
    `{namespace}element` notation. The XML inputs can be the application
@@ -38,7 +38,7 @@ For a real QA comparison, use the original Grants.gov XSD for the form edition.
    Set `schema` to the published form XSD. Put URL-named XSD imports next to
    it with their published filenames, or keep a local schema set with valid
    relative imports. The helper resolves these locally.
-3. Set each environment's `receipt`, `xml`, `pdf` and `download`. Paths are
+3. Set each environment's `submission`, `xml`, `pdf`, and `download`. Paths are
    relative to the case JSON, and absolute paths also work. `download` is the
    submission ZIP exactly as each system returned it. For attachments, list the
    original synthetic input files in the target XML's order. The helper finds
@@ -65,14 +65,14 @@ visual inspection when layout matters.
 The review ZIP contains the target PDFs, target XML, test uploads, a README
 and a JSON report. It also has each system's unchanged submission ZIP
 (`staging/submission.zip` and `training/submission.zip`), so reviewers can see
-the full download: envelope XML, attachments and PDF. It labels the declared
-receipts and records the XSD filename and hash plus each download's hash. It
+the full download: envelope XML, attachments, and PDF. It labels the declared
+submissions and records the XSD filename and hash plus each download's hash. It
 replaces attachment storage locations in `form.xml`, but the submission ZIPs
 keep the original locations and every form in the application.
 Its README lists every file in each download, one nested ZIP deep, and marks
 the files the helper compared. Add a `notes` array to the case JSON to explain
 why a download has other files, such as a required cover form.
-The helper works with local inputs and uses the receipt labels you provide.
+The helper works with local inputs and uses the submission labels you provide.
 Review the files for synthetic data and approved content before publishing.
 
 If a verified environment-specific value differs, declare the exact values

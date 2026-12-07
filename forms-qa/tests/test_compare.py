@@ -96,7 +96,7 @@ class CompareEvidenceTest(unittest.TestCase):
             report = json.loads(bundle.read("comparison.json"))
         self.assertIn("| `Form SF424_4_0-V4.0.pdf` | Not compared |", readme)
         self.assertIn(
-            "| `fixture-envelope.xml` | Application XML: only the target form is compared |",
+            "| `fixture-envelope.xml` | Application XML: the helper compares only the target form |",
             readme,
         )
         self.assertIn("- Training also includes a cover form.", readme)

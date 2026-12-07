@@ -66,7 +66,7 @@ def read_case(path):
             raise EvidenceError("Each expected PDF excerpt must be a nonempty string.")
     for env in ENVIRONMENTS:
         require_fields(
-            case[env], env, ("receipt", "xml", "pdf", "download"), ("archive",)
+            case[env], env, ("submission", "xml", "pdf", "download"), ("archive",)
         )
         if any(
             not isinstance(value, str) or not value.strip()
@@ -351,7 +351,7 @@ def compare(etree, case, root):
 
     report = {
         "form": case["form"],
-        "receipts": {env: case[env]["receipt"] for env in ENVIRONMENTS},
+        "submissions": {env: case[env]["submission"] for env in ENVIRONMENTS},
         "xsd": Path(case["schema"]).name,
         "xsd_sha256": sha256((root / case["schema"]).read_bytes()).hexdigest(),
         "downloads": {
@@ -370,13 +370,15 @@ def compare(etree, case, root):
     for env in ENVIRONMENTS:
         checked = {
             sha256((root / case[env]["xml"]).read_bytes()).hexdigest(): (
-                "Application XML: only the target form is compared"
+                "Application XML: the helper compares only the target form"
             ),
-            sha256(pdfs[env]).hexdigest(): "Target form PDF: expected text checked",
+            sha256(
+                pdfs[env]
+            ).hexdigest(): "Target form PDF: the helper checks for the expected text",
         }
         for content in samples.values():
             checked[sha256(content).hexdigest()] = (
-                "Upload: name, bytes and hash checked"
+                "Upload: the helper checks its name, bytes, and hash"
             )
         report["downloads"][env]["contents"] = list_download(downloads[env], checked)
     report["notes"] = case["notes"]
@@ -416,21 +418,24 @@ def package(case, root, output, files, report):
     readme = [
         f"# {case['title']}",
         "",
-        *(f"- {env.title()} receipt: {case[env]['receipt']}" for env in ENVIRONMENTS),
+        *(
+            f"- {env.title()} submission: {case[env]['submission']}"
+            for env in ENVIRONMENTS
+        ),
         "",
         "Each environment folder has submission.zip, the unchanged download from that",
-        "system with its application XML, form PDFs and attachments. Its hash is in",
-        "comparison.json. form.xml and form.pdf are the reviewed form on its own, for",
+        "system with its application XML, form PDFs, and attachments. comparison.json",
+        "records its hash. form.xml and form.pdf are the reviewed form on its own, for",
         "a side-by-side comparison.",
         "",
-        "Both target XML files passed the configured XSD and matched after the allowances",
-        "recorded in comparison.json. Attachment storage URLs are redacted in form.xml",
-        "but not in submission.zip.",
+        "Both target XML files passed the form's XSD and matched after the differences",
+        "listed in comparison.json. The helper redacts attachment storage URLs in",
+        "form.xml but not in submission.zip.",
         "",
         "## What each download contains",
         "",
-        "The helper compares only the form under review. Files marked Not compared are",
-        "included so reviewers can see the full download.",
+        "The helper compares only the form under review. The package also includes the",
+        "files marked Not compared, which allows reviewers to see the full download.",
         "",
         *(line for env in ENVIRONMENTS for line in download_table(env, report)),
     ]
