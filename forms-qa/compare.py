@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import io
 import json
 import re
 import subprocess
@@ -46,17 +47,20 @@ def read_case(path):
         case,
         "Case",
         ("title", "form", "schema", *ENVIRONMENTS),
-        ("pdf_contains", "attachments", "expected_differences"),
+        ("pdf_contains", "attachments", "expected_differences", "notes"),
     )
+    case.setdefault("notes", [])
     case.setdefault("pdf_contains", [])
     case.setdefault("attachments", [])
     case.setdefault("expected_differences", [])
     for key in ("title", "form", "schema"):
         if not isinstance(case[key], str) or not case[key].strip():
             raise EvidenceError(f"Case {key} must be a nonempty string.")
-    for key in ("pdf_contains", "attachments", "expected_differences"):
+    for key in ("pdf_contains", "attachments", "expected_differences", "notes"):
         if not isinstance(case[key], list):
             raise EvidenceError(f"Case {key} must be an array.")
+    if any(not isinstance(note, str) or not note.strip() for note in case["notes"]):
+        raise EvidenceError("Each note must be a nonempty string.")
     for excerpt in case["pdf_contains"]:
         if not isinstance(excerpt, str) or not excerpt.strip():
             raise EvidenceError("Each expected PDF excerpt must be a nonempty string.")
@@ -254,6 +258,30 @@ def read_download(path, env):
     return path.read_bytes()
 
 
+def list_download(content, checked):
+    """Label each file in a download, one nested ZIP deep, by what the helper checked."""
+    rows = []
+
+    def walk(archive, prefix):
+        for info in archive.infolist():
+            if info.is_dir():
+                continue
+            name = prefix + info.filename
+            data = archive.read(info)
+            if PurePosixPath(info.filename).suffix.lower() == ".zip" and not prefix:
+                rows.append({"file": name, "checked": "Contains the files below"})
+                with ZipFile(io.BytesIO(data)) as inner:
+                    walk(inner, name + "/")
+                continue
+            rows.append(
+                {"file": name, "checked": checked.get(sha256(data).hexdigest(), "")}
+            )
+
+    with ZipFile(io.BytesIO(content)) as archive:
+        walk(archive, "")
+    return rows
+
+
 def form_signature(element):
     """Preserve qualified names, order, values and whitespace in leaf answers."""
     children = list(element)
@@ -339,6 +367,19 @@ def compare(etree, case, root):
         "attachments": attachments,
         "expected_differences": case["expected_differences"],
     }
+    for env in ENVIRONMENTS:
+        checked = {
+            sha256((root / case[env]["xml"]).read_bytes()).hexdigest(): (
+                "Application XML: only the target form is compared"
+            ),
+            sha256(pdfs[env]).hexdigest(): "Target form PDF: expected text checked",
+        }
+        for content in samples.values():
+            checked[sha256(content).hexdigest()] = (
+                "Upload: name, bytes and hash checked"
+            )
+        report["downloads"][env]["contents"] = list_download(downloads[env], checked)
+    report["notes"] = case["notes"]
     files = {"comparison.json": json.dumps(report, indent=2) + "\n"}
     for env in ENVIRONMENTS:
         files[f"{env}/form.xml"] = review_xml[env]
@@ -348,7 +389,20 @@ def compare(etree, case, root):
     return files, report
 
 
-def package(case, root, output, files):
+def download_table(env, report):
+    download = report["downloads"][env]
+    lines = [
+        f"### {env.title()}: `{download['file']}`",
+        "",
+        "| File | Checked |",
+        "| --- | --- |",
+    ]
+    for row in download["contents"]:
+        lines.append(f"| `{row['file']}` | {row['checked'] or 'Not compared'} |")
+    return [*lines, ""]
+
+
+def package(case, root, output, files, report):
     inputs = [root / case["schema"], *(root / path for path in case["attachments"])]
     for env in ENVIRONMENTS:
         inputs.extend(
@@ -373,7 +427,15 @@ def package(case, root, output, files):
         "recorded in comparison.json. Attachment storage URLs are redacted in form.xml",
         "but not in submission.zip.",
         "",
+        "## What each download contains",
+        "",
+        "The helper compares only the form under review. Files marked Not compared are",
+        "included so reviewers can see the full download.",
+        "",
+        *(line for env in ENVIRONMENTS for line in download_table(env, report)),
     ]
+    if case["notes"]:
+        readme += ["## Notes", "", *(f"- {note}" for note in case["notes"]), ""]
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         dir=output.parent, suffix=".zip", delete=False
@@ -411,7 +473,7 @@ def main():
         case = read_case(args.case)
         root = args.case.resolve().parent
         files, report = compare(etree, case, root)
-        package(case, root, args.out, files)
+        package(case, root, args.out, files, report)
     except EvidenceError as error:
         print(f"error: {json.dumps(str(error))}")
         return 1

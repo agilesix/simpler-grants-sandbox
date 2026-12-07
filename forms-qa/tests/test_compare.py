@@ -83,6 +83,25 @@ class CompareEvidenceTest(unittest.TestCase):
                     report["downloads"][env]["sha256"], sha256(original).hexdigest()
                 )
 
+    def test_readme_lists_download_contents_and_notes(self):
+        manifest = json.loads(self.case.read_text())
+        manifest["notes"] = ["Training also includes a cover form."]
+        self.case.write_text(json.dumps(manifest))
+        with ZipFile(self.case.parent / "training-download.zip", "a") as archive:
+            archive.writestr("Form SF424_4_0-V4.0.pdf", b"%PDF- cover form")
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with ZipFile(self.output) as bundle:
+            readme = bundle.read("README.md").decode()
+            report = json.loads(bundle.read("comparison.json"))
+        self.assertIn("| `Form SF424_4_0-V4.0.pdf` | Not compared |", readme)
+        self.assertIn(
+            "| `fixture-envelope.xml` | Application XML: only the target form is compared |",
+            readme,
+        )
+        self.assertIn("- Training also includes a cover form.", readme)
+        self.assertEqual(report["notes"], manifest["notes"])
+
     def test_rejects_download_that_is_not_a_zip(self):
         (self.case.parent / "staging-download.zip").write_bytes(b"not a zip")
         result = self.run_helper()

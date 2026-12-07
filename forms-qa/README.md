@@ -69,6 +69,9 @@ the full download: envelope XML, attachments and PDF. It labels the declared
 receipts and records the XSD filename and hash plus each download's hash. It
 replaces attachment storage locations in `form.xml`, but the submission ZIPs
 keep the original locations and every form in the application.
+Its README lists every file in each download, one nested ZIP deep, and marks
+the files the helper compared. Add a `notes` array to the case JSON to explain
+why a download has other files, such as a required cover form.
 The helper works with local inputs and uses the receipt labels you provide.
 Review the files for synthetic data and approved content before publishing.
 
