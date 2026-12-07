@@ -17,7 +17,7 @@ VERSION = "0.1.0"
 ENVIRONMENTS = ("staging", "training")
 ATT = "{http://apply.grants.gov/system/Attachments-V1.0}"
 GLOBAL = "{http://apply.grants.gov/system/Global-V1.0}"
-REDACTED_LOCATION = "urn:form-qa:attachment-reference"
+PLACEHOLDER_LOCATION = "urn:form-qa:attachment-reference"
 
 
 class EvidenceError(Exception):
@@ -321,9 +321,10 @@ def compare(etree, case, root):
         for field in fields:
             if not field.get(ATT + "href").strip():
                 raise EvidenceError(f"{env} XML has an empty attachment location.")
-            field.set(ATT + "href", REDACTED_LOCATION)
+            field.set(ATT + "href", PLACEHOLDER_LOCATION)
         locations[env] = len(fields)
-    # Keep the real submitted filenames and values in the redacted review copies.
+    # Each system uses its own storage addresses, so replace them before comparing.
+    # The review copies use the real submitted filenames and values.
     review_xml = {
         env: etree.tostring(form, encoding="UTF-8", xml_declaration=True)
         for env, form in forms.items()
@@ -363,7 +364,7 @@ def compare(etree, case, root):
         },
         "xml_matches": True,
         "checked_pdf_excerpts_per_environment": len(case["pdf_contains"]),
-        "redacted_attachment_locations": locations,
+        "replaced_attachment_locations": locations,
         "attachments": attachments,
         "expected_differences": case["expected_differences"],
     }
@@ -429,8 +430,9 @@ def package(case, root, output, files, report):
         "a side-by-side comparison.",
         "",
         "Both target XML files passed the form's XSD and matched after the differences",
-        "listed in comparison.json. The helper redacts attachment storage URLs in",
-        "form.xml but not in submission.zip.",
+        "listed in comparison.json. Each system uses its own attachment storage",
+        "addresses, so form.xml replaces them with a placeholder. submission.zip has",
+        "the original addresses.",
         "",
         "## What each download contains",
         "",

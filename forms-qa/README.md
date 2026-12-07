@@ -62,13 +62,14 @@ corresponding file and its checksum match. Archive verification covers the
 listed uploads. PDF evidence covers the requested excerpts and warrants
 visual inspection when layout matters.
 
-The review ZIP contains the target PDFs, target XML, test uploads, a README
+The review ZIP contains the target PDFs, target XML, test uploads, a README,
 and a JSON report. It also has each system's unchanged submission ZIP
-(`staging/submission.zip` and `training/submission.zip`), so reviewers can see
-the full download: envelope XML, attachments, and PDF. It labels the declared
-submissions and records the XSD filename and hash plus each download's hash. It
-replaces attachment storage locations in `form.xml`, but the submission ZIPs
-keep the original locations and every form in the application.
+(`staging/submission.zip` and `training/submission.zip`), which allows
+reviewers to see the full download: envelope XML, attachments, and PDF. It
+labels the declared submissions and records the XSD filename and hash plus each
+download's hash. Each system uses its own attachment storage addresses, so
+`form.xml` replaces them with a placeholder before the comparison. The
+submission ZIPs have the original addresses and every form in the application.
 Its README lists every file in each download, one nested ZIP deep, and marks
 the files the helper compared. Add a `notes` array to the case JSON to explain
 why a download has other files, such as a required cover form.
