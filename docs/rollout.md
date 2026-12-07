@@ -3,7 +3,7 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-07T19:30:14.389Z'
+  at: '2026-12-07T19:38:54.885Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
@@ -27,7 +27,7 @@ The two proposed lineups share the [Milestone 1 baseline](../receipts/milestone-
 
 ## Additional QA replays
 
-The five ready staging replays finished December 7. Their QA tickets have both original downloads, completed PDFs, and the XML comparison. IV&V acceptance is pending. These cases are independent of the Milestone 2 lineup.
+All seven additional staging replays finished December 7. Their QA tickets have both original downloads, completed PDFs, and the XML comparison. IV&V acceptance is pending. These cases are independent of the Milestone 2 lineup.
 
 | Form | QA ticket | Staging | Training |
 | --- | --- | --- | --- |
@@ -36,10 +36,12 @@ The five ready staging replays finished December 7. Their QA tickets have both o
 | [R&R Senior/Key Person Profile](../forms/f772-3-0-sgg.md) | [#13494](https://github.com/HHS/simpler-grants-gov/issues/13494) | `GRANT80029780` | `GRANT00868560` |
 | [R&R Senior/Key Person Profile (Expanded)](../forms/f774-4-0-sgg.md) | [#13495](https://github.com/HHS/simpler-grants-gov/issues/13495) | `GRANT80029781` | `GRANT00868561` |
 | [NSF Senior/Key Person Profile (Expanded)](../forms/f828-3-3-sgg.md) | [#13496](https://github.com/HHS/simpler-grants-gov/issues/13496) | `GRANT80029782` | `GRANT00868562` |
+| [Key Contacts](../forms/f683-2-0-sgg.md) | [#13492](https://github.com/HHS/simpler-grants-gov/issues/13492) | `GRANT80029784` | `GRANT00873396` |
+| [NASA PI and AOR](../forms/f314-1-0-sgg.md) | [#13498](https://github.com/HHS/simpler-grants-gov/issues/13498) | `GRANT80029785` | `GRANT00873396` |
 
 EPA's empty Save showed no issues. A missing first name in a partially filled contact showed the expected required-field error. Performance Sites passed the XSD with unchecked Individual values omitted in staging and recorded as No in Training. The two-site replay used U.S. organizational sites. Some staging PDF headers or footers overlap text at page breaks. Use the XML to verify values there.
 
-Of the 25 QA tickets under the [IV&V tracker](https://github.com/HHS/simpler-grants-gov/issues/13499), 23 have evidence ZIPs. The two remaining forms have XSD-valid staging submissions and passed the legacy form checks in [Training workspace WS00079882](https://trainingapply.grants.gov/apply/jsf/workspace/workspace.faces?workspaceId=WS00079882), package PKG00123740. [Key Contacts](../forms/f683-2-0-sgg.md) staged as GRANT80029784 ([#13492](https://github.com/HHS/simpler-grants-gov/issues/13492)). [NASA PI and AOR](../forms/f314-1-0-sgg.md) staged as GRANT80029783 ([#13498](https://github.com/HHS/simpler-grants-gov/issues/13498)). The shared $0 synthetic Training cover is ready for certification and submission approval. Retrieve the Training original after submission, compare each target, and attach the two evidence packages.
+All 25 QA tickets under the [IV&V tracker](https://github.com/HHS/simpler-grants-gov/issues/13499) now link evidence ZIPs. The staged execution queue is empty. Key Contacts and NASA PI and AOR share one validated [Training submission](https://trainingapply.grants.gov/apply/jsf/workspace/workspace.faces?workspaceId=WS00079882), which was compared independently against each form's staging XML. IV&V owns acceptance.
 
 For per-form validation, use the [QA evidence guide](https://github.com/agilesix/simpler-grants-sandbox/blob/455b356a53e7a15633e907dc59577d5a0fde6f94/forms-qa/README.md) to compare staging and Grants.gov Training submissions. Keep both original downloads in the review ZIP and attach the package to the form's GitHub QA ticket. [Sandbox PR #113](https://github.com/agilesix/simpler-grants-sandbox/pull/113).
 
