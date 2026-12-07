@@ -3,9 +3,15 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-04T19:56:55.236Z'
+  at: '2026-12-07T14:39:38.860Z'
 superbee_updated_by: openai/codex
 ---
-Use the registered [Forms rollout review](../views-registry/forms-rollout-review.md) for the December 2 snapshot. Open a batch, capability or form to follow the evidence and proposed decisions.
+Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
 
-For per-form validation, use the [QA evidence guide](https://github.com/agilesix/simpler-grants-sandbox/blob/d3fd69cd1d7f3fa91acb0a390b1fd8f83a9479e5/forms-qa/README.md) to compare downloaded staging and Grants.gov Training submissions and build the ZIP for the form’s QA ticket. The guide includes the Training skill and a synthetic Project Abstract example. [Sandbox PR #113](https://github.com/agilesix/simpler-grants-sandbox/pull/113).
+GitHub owns migration tickets, install PRs and QA tickets. Refresh the form edition from those links and update its checked date. Mark an edition ready to test after confirming the intended form in staging and an available test opportunity. Mark evidence attached after the QA ticket links the matched package, and mark accepted when IV&V confirms it. Keep missing checks visible.
+
+The two proposed lineups share the [Milestone 1 baseline](../receipts/milestone-2-coverage.md). To record a revised proposal, add a Rollout Decision with its milestone link, the form editions it applies to and the baseline as supporting evidence. The view calculates the totals from those records.
+
+For per-form validation, use the [QA evidence guide](https://github.com/agilesix/simpler-grants-sandbox/blob/455b356a53e7a15633e907dc59577d5a0fde6f94/forms-qa/README.md) to compare staging and Grants.gov Training submissions. Keep both original downloads in the review ZIP and attach the package to the form's GitHub QA ticket. [Sandbox PR #113](https://github.com/agilesix/simpler-grants-sandbox/pull/113).
+
+Use **Batches**, **Capabilities**, and **Forms** to review the wider rollout and its proposed groupings.

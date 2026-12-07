@@ -62,6 +62,19 @@
   .evidence p:first-of-type { margin-top: 8px; }
   ul { margin-block: .35rem .65rem; padding-left: 1.35rem; }
   li + li { margin-top: .4rem; }
+  nav { flex-wrap: wrap; }
+  .milestone-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+  .milestone-option, .milestone-rows { padding: 14px 16px; }
+  .milestone-option dl { display: grid; gap: 8px; margin: 12px 0; }
+  .milestone-option dl div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .milestone-option dt { color: var(--muted); }
+  .milestone-option dd { margin: 0; font-weight: 650; text-align: right; flex-shrink: 0; }
+  .milestone-option summary { cursor: pointer; }
+  .milestone-gates { margin-bottom: 14px; }
+  .milestone-method { margin: 10px 0 26px; max-width: 85ch; }
+  .milestone-form { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.15fr); }
+  .milestone-form:first-child { border-top: 0; }
+  .milestone-links { display: flex; flex-wrap: wrap; gap: 0 10px; }
   .notice { margin-top: 14px; color: var(--amber); background: var(--sand); border-radius: 8px; padding: 9px 12px; }
   [hidden] { display: none !important; }
   @media (max-width: 680px) {
@@ -85,6 +98,7 @@
   <section id="metrics" aria-label="Rollout coverage" hidden></section>
   <div id="tools" class="toolbar" hidden>
     <nav aria-label="Review sections">
+      <button type="button" data-tab="milestone" aria-pressed="false">Milestone 2</button>
       <button type="button" data-tab="batches" aria-pressed="true">Batches</button>
       <button type="button" data-tab="capabilities" aria-pressed="false">Capabilities</button>
       <button type="button" data-tab="forms" aria-pressed="false">Forms</button>
@@ -98,6 +112,19 @@
         <option value="blocked">Blocked</option>
         <option value="candidate">Can progress</option>
         <option value="unknown">Needs checking</option>
+      </select>
+    </div>
+
+    <div id="milestone-filters" class="filters" hidden>
+      <select id="milestone-batch" aria-label="Milestone batch"><option value="any">All batches</option></select>
+      <select id="milestone-qa" aria-label="QA status">
+        <option value="any">All QA statuses</option>
+        <option value="ready_to_test">Ready to test</option>
+        <option value="verify_staging">Verify in staging</option>
+        <option value="evidence_attached">Evidence attached</option>
+        <option value="accepted">QA accepted</option>
+        <option value="needs_install">Needs install</option>
+        <option value="unknown">Needs QA check</option>
       </select>
     </div>
 
@@ -203,6 +230,8 @@ const search = document.querySelector("#search");
 const stage = document.querySelector("#stage");
 const batchFilter = document.querySelector("#batch-filter");
 const actionFilter = document.querySelector("#action-filter");
+const milestoneBatch = document.querySelector("#milestone-batch");
+const milestoneQA = document.querySelector("#milestone-qa");
 const state = { tab: "batches", expanded: new Set(), snapshot: null };
 const words = {
   local_candidate: "Local candidate", open_issue: "Open issue", in_pr: "In a PR", in_review: "In review",
@@ -447,6 +476,109 @@ function renderForms() {
     }).join("") || "<p>No forms match the current filters.</p>"}</div>`;
 }
 
+const qaLabels = {
+  unknown: "Needs QA check",
+  needs_install: "Needs install",
+  verify_staging: "Verify in staging",
+  ready_to_test: "Ready to test",
+  evidence_attached: "Evidence attached",
+  accepted: "QA accepted"
+};
+const pct = value => typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(2)}%` : "—";
+
+function milestoneTotals(forms, baseline) {
+  const additions = forms.filter(form => form.migration_class === "new_to_sgg");
+  const unknown = forms.some(form => !form.migration_class)
+    || additions.some(form => typeof form.submission_share_pct !== "number");
+  return {
+    legacy: forms.every(form => form.migration_class) ? baseline.prior_legacy_count + additions.length : null,
+    submissionProxy: unknown ? null
+      : baseline.prior_submission_share_pct + additions.reduce((total, form) => total + form.submission_share_pct, 0),
+    accepted: forms.filter(form => form.qa_state === "accepted").length
+  };
+}
+
+function renderMilestone() {
+  const { forms, decisions, related, warnings } = state.snapshot;
+  const lineups = decisions.filter(decision => decision.milestone_url && decision.decision_state !== "superseded");
+  if (!lineups.length) {
+    return '<h2>Milestone 2</h2><p class="intro">No proposed lineups are recorded in this bundle.</p>';
+  }
+  const candidates = forms.filter(form => form.migration_class);
+  const visible = candidates.filter(form => (milestoneBatch.value === "any" || form.current?.id === milestoneBatch.value)
+    && (milestoneQA.value === "any" || (form.qa_state ?? "unknown") === milestoneQA.value));
+  const evidenceSets = lineups.map(lineup => related(lineup, "supported by", "Rollout Evidence")
+    .find(receipt => Number.isInteger(receipt.legacy_target) && Number.isInteger(receipt.prior_legacy_count)
+      && typeof receipt.prior_submission_share_pct === "number" && typeof receipt.application_coverage_target_pct === "number"));
+  const baseline = evidenceSets[0];
+  const scenarioCards = lineups.map((lineup, index) => {
+    const selected = related(lineup, "applies to", "Form Edition");
+    const inputs = evidenceSets[index];
+    const totals = inputs && selected.length && !warnings.length ? milestoneTotals(selected, inputs) : null;
+    const cohort = [...new Set(selected.map(form => form.current?.title).filter(Boolean))].join(" · ");
+    return `<article class="card milestone-option">
+      <h3>${escape(lineup.title)}</h3>
+      <p class="meta">${escape(cohort)}</p>
+      <p>${escape(lineup.rationale)}</p>
+      <dl>
+        <div><dt>Cumulative legacy forms if completed</dt><dd>${totals?.legacy ?? "—"}${inputs ? ` / ${inputs.legacy_target} target` : ""}</dd></div>
+        <div><dt>Estimated share of form submissions</dt><dd>${pct(totals?.submissionProxy)}</dd></div>
+        <div><dt>QA accepted in this lineup</dt><dd>${totals?.accepted ?? "—"} / ${selected.length}</dd></div>
+      </dl>
+      <details><summary>Forms in this lineup</summary>
+        <ul>${selected.map(form => `<li>${formLink(form)}</li>`).join("")}</ul>
+      </details>
+    </article>`;
+  }).join("");
+  const rows = visible.map(form => {
+    const qa = form.qa_state ?? "unknown";
+    const dependencies = form.dependencies.filter(dep => dep.impact === "follow_up" || form.pending.includes(dep));
+    return `<div class="form-row milestone-form">
+      <div>${formLink(form)}<div class="meta">${escape(form.current?.title)} · ${escape(form.form_id)} v${escape(form.edition)}</div>
+      <div class="meta">${form.migration_class === "new_to_sgg" ? "New to SGG" : "Existing in SGG before Quad 7"}
+        · ${pct(form.submission_share_pct)} of form submissions</div></div>
+      <div>${tag(qaLabels[qa], qa === "needs_install" || qa === "verify_staging" ? "hold" : qa === "unknown" ? "neutral" : "")}
+        <div class="meta">Install ${escape(wording(form.install_state))}${form.checked_on ? ` · Checked ${escape(form.checked_on)}` : ""}</div>
+        <div class="meta milestone-links">${sourceButton(form.issue_url, "Migration ticket")}
+          ${sourceButton(form.definition_pr_url, "Definition PR")} ${sourceButton(form.install_pr_url, "Install PR")}
+          ${sourceButton(form.qa_issue_url, "QA ticket")}</div>
+      </div>
+      <div><p>${escape(form.next_check)}</p>
+        ${dependencies.map(dep => `<div class="meta">${escape(wording(dep.impact))} ·
+          ${sourceButton(dep.capability?.issue_url, dep.title) || escape(dep.title)}</div>`).join("")}</div>
+    </div>`;
+  }).join("");
+  const gates = new Map();
+  for (const form of candidates) {
+    const checks = form.pending.map(dep => [dep.capability.issue_url, dep.capability.title]);
+    if (form.definition_state === "in_review") checks.push([form.definition_pr_url, "Definition PR"]);
+    for (const [url, title] of checks) {
+      if (!url) continue;
+      if (!gates.has(url)) gates.set(url, { title, forms: new Set() });
+      gates.get(url).forms.add(form.id);
+    }
+  }
+  const sharedGates = [...gates].filter(([, gate]) => gate.forms.size > 1)
+    .sort((a, b) => b[1].forms.size - a[1].forms.size);
+  const ready = candidates.filter(form => form.qa_state === "ready_to_test").length;
+  const verify = candidates.filter(form => form.qa_state === "verify_staging").length;
+  return `<h2>Milestone 2</h2>
+    <p class="intro">Compare the original plan with a replacement lineup while Key Contacts prefill is under discussion.
+      ${sourceButton(lineups[0].milestone_url, "Milestone criteria")}</p>
+    <div class="milestone-grid">${scenarioCards}</div>
+    ${baseline ? `<p class="meta milestone-method">
+      The estimate starts from Milestone 1’s ${baseline.prior_legacy_count} legacy migrations and ${pct(baseline.prior_submission_share_pct)} submission share.
+      It adds the shares for new-to-SGG forms in each lineup. The ${baseline.application_coverage_target_pct}% application-coverage requirement is unverified.
+      ${sourceButton(baseline.source_url, "Milestone 1 baseline")}
+    </p>` : ""}
+    <h2>QA and dependencies</h2>
+    <p class="intro">${ready} confirmed ready to test · ${verify} need staging verification · ${visible.length} of ${candidates.length} forms shown.</p>
+    ${sharedGates.length && !warnings.length ? `<ul class="milestone-gates" aria-label="Shared work">
+      ${sharedGates.map(([url, gate]) => `<li>${sourceButton(url, gate.title)} · ${gate.forms.size} forms</li>`).join("")}
+    </ul>` : ""}
+    <div class="card milestone-rows">${rows || '<p class="intro">No forms match these filters.</p>'}</div>`;
+}
+
 function render() {
   if (!state.snapshot) return;
   const { forms, warnings } = state.snapshot;
@@ -461,7 +593,13 @@ function render() {
   const focusKey = results.contains(document.activeElement)
     ? document.activeElement.closest("[data-key]")?.dataset.key
     : null;
-  results.innerHTML = { batches: renderBatches, capabilities: renderCapabilities, forms: renderForms }[state.tab]();
+  const selectedMilestoneBatch = milestoneBatch.value;
+  const candidateBatches = [...new Map(forms.filter(f => f.migration_class && f.current)
+    .map(form => [form.current.id, form.current])).values()].sort((a, b) => a.title.localeCompare(b.title));
+  milestoneBatch.innerHTML = '<option value="any">All batches</option>' + candidateBatches
+    .map(batch => `<option value="${escape(batch.id)}">${escape(batch.title)}</option>`).join("");
+  if (candidateBatches.some(batch => batch.id === selectedMilestoneBatch)) milestoneBatch.value = selectedMilestoneBatch;
+  results.innerHTML = { milestone: renderMilestone, batches: renderBatches, capabilities: renderCapabilities, forms: renderForms }[state.tab]();
   for (const item of results.querySelectorAll("details[data-key]")) {
     item.open = state.expanded.has(item.dataset.key);
     item.addEventListener("toggle", () => {
@@ -475,11 +613,15 @@ function render() {
   }
   status.textContent = warnings.join(" ");
   status.hidden = !warnings.length;
-  metrics.hidden = false;
+  metrics.hidden = state.tab === "milestone";
   document.querySelector("#tools").hidden = false;
+  document.querySelector("#milestone-filters").hidden = state.tab !== "milestone";
   document.querySelector("#filters").hidden = state.tab !== "forms";
   document.querySelector("#capability-filters").hidden = state.tab !== "capabilities";
 }
+
+milestoneBatch.addEventListener("change", render);
+milestoneQA.addEventListener("change", render);
 
 function switchTab(tab) {
   state.tab = tab;

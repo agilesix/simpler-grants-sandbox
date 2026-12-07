@@ -29,6 +29,13 @@ fields:
     - move_reason
     - dependency_review
     - edition_scope
+    - migration_class
+    - submission_share_pct
+    - qa_state
+    - qa_issue_url
+    - install_pr_url
+    - definition_pr_url
+    - checked_on
   values:
     dependency_review:
       - needs_review
@@ -46,6 +53,15 @@ fields:
       - in_review
       - installed
       - unknown
+    migration_class:
+      - new_to_sgg
+      - existing_sgg
+    qa_state:
+      - needs_install
+      - verify_staging
+      - ready_to_test
+      - evidence_attached
+      - accepted
   descriptions:
     dependency_review: >-
       Record each known gate even when review is incomplete. An omitted review
@@ -56,6 +72,12 @@ fields:
       reviewed: >-
         Dependencies for the recorded package scope were reviewed. Installation
         can still require QA.
+  types:
+    submission_share_pct: number
+    qa_issue_url: https-url
+    install_pr_url: https-url
+    definition_pr_url: https-url
+    checked_on: date
 x_recipe:
   id: forms-rollout-review
   version: 0.1.2
@@ -63,6 +85,10 @@ x_recipe:
   source_digest: 'sha256:5956603a1a916a79d6104b897734cb8b1b3fae591d840c0864b82d1e03ee3b14'
   definition: 'sha256:ec26c4fc30330ecebe813b16b3ff761f1694685372f0f4c9872b4bc7b2022832'
   digest_rules: 1
+generated:
+  by: openai/codex
+  at: '2026-12-07T14:37:35.155Z'
+superbee_updated_by: openai/codex
 ---
 # Form Edition
 
