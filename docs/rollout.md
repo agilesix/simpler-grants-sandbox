@@ -3,7 +3,7 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-07T18:49:54.679Z'
+  at: '2026-12-07T19:08:07.191Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
@@ -27,15 +27,19 @@ The two proposed lineups share the [Milestone 1 baseline](../receipts/milestone-
 
 ## Additional QA replays
 
-These installed forms need QA evidence independently of the Milestone 2 lineup. The five public staging opportunities are live. The original Training downloads, target PDFs, XSDs and 14 uploaded file hashes have been verified. Mike owns the matched staging replays. The staging Login.gov test session expired, so sign-in is the immediate prerequisite. Prefill and deferred cases stay tracked separately.
+The five ready staging replays finished December 7. Their QA tickets have both original downloads, completed PDFs, and the XML comparison. IV&V acceptance is pending. These cases are independent of the Milestone 2 lineup.
 
-1. [EPA Key Contacts](../forms/f674-2-0-sgg.md) — Use corrected Training GRANT00869122. Check all four roles and the nine optional answers on Save and reopen.
-2. [Performance Sites](../forms/f723-4-0-sgg.md) — Use Training GRANT00868558 for the two-site comparison. Record the foreign-site and individual cases separately.
-3. [R&R Senior/Key Person Profile](../forms/f772-3-0-sgg.md) — Use Training GRANT00868560. Verify the PD/PI and additional person answers and the four files.
-4. [R&R Senior/Key Person Profile Expanded](../forms/f774-4-0-sgg.md) — Use Training GRANT00868561. Verify the two archived files and keep any additional QA scenarios explicit.
-5. [NSF Senior/Key Person Profile Expanded](../forms/f828-3-3-sgg.md) — Use Training GRANT00868562. Verify the PD/PI and additional person attachment groups and all eight file hashes.
+| Form | QA ticket | Staging | Training |
+| --- | --- | --- | --- |
+| [EPA Key Contacts](../forms/f674-2-0-sgg.md) | [#13493](https://github.com/HHS/simpler-grants-gov/issues/13493) | `GRANT80029778` | `GRANT00869122` |
+| [Project/Performance Site Locations](../forms/f723-4-0-sgg.md) | [#13497](https://github.com/HHS/simpler-grants-gov/issues/13497) | `GRANT80029779` | `GRANT00868558` |
+| [R&R Senior/Key Person Profile](../forms/f772-3-0-sgg.md) | [#13494](https://github.com/HHS/simpler-grants-gov/issues/13494) | `GRANT80029780` | `GRANT00868560` |
+| [R&R Senior/Key Person Profile (Expanded)](../forms/f774-4-0-sgg.md) | [#13495](https://github.com/HHS/simpler-grants-gov/issues/13495) | `GRANT80029781` | `GRANT00868561` |
+| [NSF Senior/Key Person Profile (Expanded)](../forms/f828-3-3-sgg.md) | [#13496](https://github.com/HHS/simpler-grants-gov/issues/13496) | `GRANT80029782` | `GRANT00868562` |
 
-[Key Contacts](../forms/f683-2-0-sgg.md) still needs a four-contact reference, and [NASA PI and AOR](../forms/f314-1-0-sgg.md) still needs a suitable Training reference. Use the eight rebuilt earlier packages and the ten Milestone 2 packages already attached on GitHub.
+EPA's empty Save showed no issues. A missing first name in a partially filled contact showed the expected required-field error. Performance Sites passed the XSD with unchecked Individual values omitted in staging and recorded as No in Training. The two-site replay used U.S. organizational sites. Some staging PDF headers or footers overlap text at page breaks. Use the XML to verify values there.
+
+Of the 25 QA tickets under the [IV&V tracker](https://github.com/HHS/simpler-grants-gov/issues/13499), 23 have evidence ZIPs. The remaining replays need Training references. [Key Contacts](../forms/f683-2-0-sgg.md) needs a four-contact reference ([#13492](https://github.com/HHS/simpler-grants-gov/issues/13492)). [NASA PI and AOR](../forms/f314-1-0-sgg.md) needs a suitable Training package ([#13498](https://github.com/HHS/simpler-grants-gov/issues/13498)).
 
 For per-form validation, use the [QA evidence guide](https://github.com/agilesix/simpler-grants-sandbox/blob/455b356a53e7a15633e907dc59577d5a0fde6f94/forms-qa/README.md) to compare staging and Grants.gov Training submissions. Keep both original downloads in the review ZIP and attach the package to the form's GitHub QA ticket. [Sandbox PR #113](https://github.com/agilesix/simpler-grants-sandbox/pull/113).
 
