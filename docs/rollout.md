@@ -3,12 +3,12 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-08T14:46:31.437Z'
+  at: '2026-12-08T18:37:52.273Z'
 superbee_updated_by: openai/codex
 ---
-Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
+Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestones**. Choose **Milestone 2** to compare the original and replacement lineups, or **Milestone 3 · Sprint 7.9** to compare the proposed lineup and fallback. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
 
-**Next action for Mike:** Review the open SF-424 follow-up stack starting with [#13727](https://github.com/HHS/simpler-grants-gov/pull/13727), then [#13732](https://github.com/HHS/simpler-grants-gov/pull/13732) and [#13733](https://github.com/HHS/simpler-grants-gov/pull/13733). All three require review as of Dec 8. Fresh staging evidence waits for the merged stack to deploy. The [research questionnaire drafts](../batches/13337.md) are the other work Mike can prepare now.
+**SF-424 follow-up:** Mike approved [#13727](https://github.com/HHS/simpler-grants-gov/pull/13727), [#13732](https://github.com/HHS/simpler-grants-gov/pull/13732) and [#13733](https://github.com/HHS/simpler-grants-gov/pull/13733). Billy owns the merge. Mike can refresh the staging evidence once the stack deploys. The [research questionnaire drafts](../batches/13337.md) are the other work Mike can prepare now.
 
 ## Sprint 7.8 closeout plan · December 8
 
@@ -18,8 +18,8 @@ Finish the batches already in progress before opening more. Changes to shared he
 | --- | --- | --- | --- |
 | 1 | Mike reviews, Billy owns the stack | Review the SF-424 follow-up in HHS in order: [#13727](https://github.com/HHS/simpler-grants-gov/pull/13727) fills Short item 8 from item 7 and updates revision fields, [#13732](https://github.com/HHS/simpler-grants-gov/pull/13732) changes State behavior, and [#13733](https://github.com/HHS/simpler-grants-gov/pull/13733) fixes coded-choice wording. | Feedback is resolved and the follow-up ships. Dec 8 is the target for merge, with Dec 9 as the production window discussed. |
 | 2 | Mike | After the follow-up is merged **and deployed to staging**, replay the affected SF-424 cases and refresh their existing QA tickets. Use the already validated Training originals and replay the same answers. Include targeted checks for the behaviors changed by the stack. | Existing QA tickets link fresh staging originals, completed PDFs, and matched XML evidence. The evidence still needs IV&V acceptance. |
-| 3 | Mike | Polish the four-form research questionnaire draft stack. Resolve the definition conflict on [#13543](https://github.com/HHS/simpler-grants-gov/pull/13543), then verify the draft installs [#13544](https://github.com/HHS/simpler-grants-gov/pull/13544), [#13545](https://github.com/HHS/simpler-grants-gov/pull/13545), [#13546](https://github.com/HHS/simpler-grants-gov/pull/13546), and [#13612](https://github.com/HHS/simpler-grants-gov/pull/13612). Keep the review stack in draft. | Four reviewable definitions and installs, with the three deferred forms and their reasons visible on the [batch](../batches/13337.md). |
-| By Fri, Dec 11 | Mike and Billy | Identify the smallest set of additional forms that can reach 80% after the closeout batches. Compare coverage gains, blockers and effort. Include harder high-impact forms where needed. | A ranked set for Sprint 7.9 with dependencies and a stated coverage method. [Coverage milestone](https://github.com/HHS/simpler-grants-gov/issues/12522) |
+| 3 | Mike | Polish the four-form research questionnaire draft stack. The [definition draft](https://github.com/HHS/simpler-grants-gov/pull/13543) is rebased. Verify the draft installs [#13544](https://github.com/HHS/simpler-grants-gov/pull/13544), [#13545](https://github.com/HHS/simpler-grants-gov/pull/13545), [#13546](https://github.com/HHS/simpler-grants-gov/pull/13546), and [#13612](https://github.com/HHS/simpler-grants-gov/pull/13612). Keep the review stack in draft. | Four reviewable definitions and installs, with the three deferred forms and their reasons visible on the [batch](../batches/13337.md). |
+| By Fri, Dec 11 | Mike and Billy | Review the [Sprint 7.9 proposal](../decisions/milestone-3-sprint-7-9-recommended.md) together. Confirm the baseline eligibility and timing of Cover Page dependencies. | A ranked set for Sprint 7.9 with dependencies and a stated coverage method. [Coverage milestone](https://github.com/HHS/simpler-grants-gov/issues/12522) |
 
 ### Batches to close
 
@@ -35,6 +35,12 @@ Billy estimated the closeout could reach roughly 29 new forms and 55–60% cover
 Scope the form-maintenance usability tests in Sprint 7.8. Building out the test workflow alongside the coverage work in Sprint 7.9 was discussed as a provisional follow-up. The milestone needs three usability tests. Participant capacity is the constraint. An internal pilot can validate the script while IV&V or other HHS participants are being lined up. Nava capacity is uncertain. [Usability milestone](https://github.com/HHS/simpler-grants-gov/issues/12525)
 
 Use the Form Library PR preview as the starting point. The simplest feedback option to test is opening the corresponding GitHub PR with the relevant preview section link, or offering the link to copy. Reviewers would use GitHub to post their own comments. Question-level navigation still needs scoping. Include the existing parity cleanup ticket in the readiness discussion. [Parity cleanup](https://github.com/HHS/simpler-grants-gov/issues/13580)
+
+## Sprint 7.9 proposal
+
+Start by finishing the four research draft installs and PHS Assignment Request. Prepare R&R Budget and PHS 398 Modular Budget in parallel, confirm when the Cover Page prerequisites will land, and advance the three agency installs already on the fork. The [recommended lineup](../decisions/milestone-3-sprint-7-9-recommended.md) links the exact form editions. The [fallback](../decisions/milestone-3-sprint-7-9-subaward-fallback.md) swaps Cover Page for the five-year R&R Subaward if its import or native-entry route is ready first.
+
+The view calculates the projected legacy count and share of historical form submissions from the [production baseline](../receipts/milestone-3-production-baseline.md) and the selected lineup. Confirm whether all installed People editions qualify before committing the plan, and verify the whole-application coverage requirement separately. [Milestone criteria](https://github.com/HHS/simpler-grants-gov/issues/12522)
 
 ## Milestone 2 QA queue
 
