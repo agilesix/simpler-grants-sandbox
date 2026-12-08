@@ -3,10 +3,12 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-08T14:35:39.280Z'
+  at: '2026-12-08T14:46:31.437Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestone 2** to compare the original and replacement lineups. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
+
+**Next action for Mike:** Review the open SF-424 follow-up stack starting with [#13727](https://github.com/HHS/simpler-grants-gov/pull/13727), then [#13732](https://github.com/HHS/simpler-grants-gov/pull/13732) and [#13733](https://github.com/HHS/simpler-grants-gov/pull/13733). All three require review as of Dec 8. Fresh staging evidence waits for the merged stack to deploy. The [research questionnaire drafts](../batches/13337.md) are the other work Mike can prepare now.
 
 ## Sprint 7.8 closeout plan · December 8
 
