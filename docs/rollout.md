@@ -3,7 +3,7 @@ type: Note
 title: Start here for forms rollout review
 generated:
   by: openai/codex
-  at: '2026-12-08T18:37:52.273Z'
+  at: '2026-12-08T18:56:16.173Z'
 superbee_updated_by: openai/codex
 ---
 Open [Forms rollout review](../views-registry/forms-rollout-review.md) and select **Milestones**. Choose **Milestone 2** to compare the original and replacement lineups, or **Milestone 3 · Sprint 7.9** to compare the proposed lineup and fallback. Filter by batch or QA status to find what can be tested, what needs staging verification, and which dependency is holding an install.
@@ -37,6 +37,8 @@ Scope the form-maintenance usability tests in Sprint 7.8. Building out the test 
 Use the Form Library PR preview as the starting point. The simplest feedback option to test is opening the corresponding GitHub PR with the relevant preview section link, or offering the link to copy. Reviewers would use GitHub to post their own comments. Question-level navigation still needs scoping. Include the existing parity cleanup ticket in the readiness discussion. [Parity cleanup](https://github.com/HHS/simpler-grants-gov/issues/13580)
 
 ## Sprint 7.9 proposal
+
+[25 legacy forms by batch](sprint-7-9-form-roster.md) lists the exact proposed roster with install status, edition, ticket, PR, new or existing status, and historical submission share.
 
 Start by finishing the four research draft installs and PHS Assignment Request. Prepare R&R Budget and PHS 398 Modular Budget in parallel, confirm when the Cover Page prerequisites will land, and advance the three agency installs already on the fork. The [recommended lineup](../decisions/milestone-3-sprint-7-9-recommended.md) links the exact form editions. The [fallback](../decisions/milestone-3-sprint-7-9-subaward-fallback.md) swaps Cover Page for the five-year R&R Subaward if its import or native-entry route is ready first.
 
