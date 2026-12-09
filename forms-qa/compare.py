@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import tempfile
+from collections import Counter
 from contextlib import ExitStack
 from hashlib import sha1, sha256
 from pathlib import Path, PurePosixPath
@@ -84,9 +85,18 @@ def read_case(path):
             entry, "Expected difference", ("element", *ENVIRONMENTS, "reason")
         )
         if any(
-            not isinstance(value, str) or not value.strip() for value in entry.values()
+            not isinstance(entry[key], str) or not entry[key].strip()
+            for key in ("element", "reason")
         ):
-            raise EvidenceError("Expected difference fields must be nonempty strings.")
+            raise EvidenceError(
+                "Expected difference element and reason must be nonempty strings."
+            )
+        for env in ENVIRONMENTS:
+            value = entry[env]
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise EvidenceError(
+                    f"Expected difference {env} must be a nonempty string or null for an absent element."
+                )
         if entry["staging"] == entry["training"]:
             raise EvidenceError(
                 "Expected differences must specify two different values."
@@ -177,9 +187,8 @@ def check_pdf(path, excerpts, env):
 
 def check_attachments(forms, case, root):
     paths = [root / path for path in case["attachments"]]
-    names = [path.name for path in paths]
-    if len(set(names)) != len(names):
-        raise EvidenceError("Test uploads need distinct filenames.")
+    names = Counter(path.name for path in paths)
+    repeated = any(count > 1 for count in names.values())
     filenames = {env: list(form.iter(ATT + "FileName")) for env, form in forms.items()}
     for env in ENVIRONMENTS:
         if len(filenames[env]) != len(paths):
@@ -189,6 +198,7 @@ def check_attachments(forms, case, root):
 
     report = []
     samples = {}
+    used_members = {env: set() for env in ENVIRONMENTS}
     with ExitStack() as stack:
         archives = (
             {
@@ -200,13 +210,24 @@ def check_attachments(forms, case, root):
         )
         for index, path in enumerate(paths, 1):
             contents = path.read_bytes()
-            samples[path.name] = contents
-            observed = {}
+            same_name = names[path.name] > 1
+            sample = path.name
+            if same_name:
+                # Keep uploads separate in the evidence ZIP, including inputs
+                # that already start with the generated position prefix.
+                while sample in names or sample in samples:
+                    sample = f"{index:02d}-{sample}"
+            samples[sample] = contents
+            row = {"input": sample}
+            if repeated:
+                row["source_filename"] = path.name
+            row["sha256"] = sha256(contents).hexdigest()
             for env in ENVIRONMENTS:
                 element = filenames[env][index - 1]
                 name = element.text or ""
                 expected = re.escape(path.name)
-                pattern = expected if env == "staging" else rf"(?:[0-9]+-)?{expected}"
+                prefix = r"(?:[0-9]+-)?" if env == "training" or same_name else ""
+                pattern = prefix + expected
                 if re.fullmatch(pattern, name) is None:
                     raise EvidenceError(
                         f"{env} attachment {index} has a different filename or order."
@@ -222,6 +243,11 @@ def check_attachments(forms, case, root):
                     ):
                         candidates.append(info)
                 member = one(candidates, f"{env} ZIP member for attachment {index}")
+                if member.filename in used_members[env]:
+                    raise EvidenceError(
+                        f"{env} attachment {index} reuses a previously matched ZIP member."
+                    )
+                used_members[env].add(member.filename)
                 if archive.read(member) != contents:
                     raise EvidenceError(
                         f"{env} attachment {index} bytes differ from the test input."
@@ -240,10 +266,11 @@ def check_attachments(forms, case, root):
                     raise EvidenceError(
                         f"{env} attachment {index} XML checksum did not match."
                     )
-                observed[env] = name
-            report.append(
-                {"input": path.name, "sha256": sha256(contents).hexdigest(), **observed}
-            )
+                row[env] = name
+                if repeated:
+                    row[f"{env}_field"] = element.getroottree().getelementpath(element)
+                    row[f"{env}_archive_member"] = member.filename
+            report.append(row)
     return report, samples
 
 
@@ -336,15 +363,33 @@ def compare(etree, case, root):
         ):
             field.text = attachment["input"]
     for difference in case["expected_differences"]:
+        omitted = None in (difference["staging"], difference["training"])
         for env, form in forms.items():
-            field = one(
-                form.iter(difference["element"]), f"{env} expected-difference element"
-            )
-            if len(field) or field.text != difference[env]:
+            fields = list(form.iter(difference["element"]))
+            expected = difference[env]
+            if expected is None:
+                if fields:
+                    raise EvidenceError(
+                        f"{env} expected-difference element must be absent."
+                    )
+                continue
+            field = one(fields, f"{env} expected-difference element")
+            if len(field) or field.text != expected:
                 raise EvidenceError(
                     f"{env} value did not match the declared expected difference."
                 )
-            field.text = "[expected environment difference]"
+            if omitted:
+                parent = field.getparent()
+                if (
+                    field is form or parent is None or field.attrib
+                    or (field.tail or "").strip()
+                ):
+                    raise EvidenceError(
+                        "Only an optional leaf with no attributes or trailing text can be omitted."
+                    )
+                parent.remove(field)
+            else:
+                field.text = "[expected environment difference]"
     if form_signature(forms["staging"]) != form_signature(forms["training"]):
         raise EvidenceError(
             "Target XML differs after the declared allowances. Check the matched inputs."

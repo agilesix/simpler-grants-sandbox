@@ -1,10 +1,11 @@
+import base64
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-from hashlib import sha256
+from hashlib import sha1, sha256
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -133,6 +134,111 @@ class CompareEvidenceTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("bytes differ", result.stdout)
         self.assertFalse(self.output.exists())
+
+    def test_repeated_uploads_keep_each_field_and_member(self):
+        manifest = json.loads(self.case.read_text())
+        first_name = "sample-abstract.pdf"
+        first = (self.case.parent / first_name).read_bytes()
+        second = b"Another synthetic upload"
+        second_dir = self.case.parent / "second"
+        second_dir.mkdir()
+        (second_dir / first_name).write_bytes(second)
+        manifest["attachments"] = [first_name, f"second/{first_name}"]
+        self.case.write_text(json.dumps(manifest))
+        schema = self.case.parent / "example.xsd"
+        schema.write_text(schema.read_text().replace(
+            'name="AttachedFile" type="att:Attachment"',
+            'name="AttachedFile" type="att:Attachment" maxOccurs="2"',
+        ))
+        documents = {}
+        for env, prefix in (("staging", ""), ("training", "123-")):
+            document = self.case.parent / f"{env}.xml"
+            source = document.read_text()
+            _, tail = source.split("<pa:AttachedFile>", 1)
+            xml = tail.split("</pa:AttachedFile>", 1)[0]
+            first_member = prefix + first_name
+            second_member = "2-" + first_name
+            first_checksum = base64.b64encode(sha1(first, usedforsecurity=False).digest())
+            second_checksum = base64.b64encode(sha1(second, usedforsecurity=False).digest())
+            second_field = xml.replace(first_member, second_member).replace(
+                first_checksum.decode(), second_checksum.decode()
+            )
+            document.write_text(source.replace(
+                "</pa:AttachedFile>",
+                f"</pa:AttachedFile><pa:AttachedFile>{second_field}</pa:AttachedFile>",
+            ))
+            with ZipFile(self.case.parent / f"{env}-download.zip", "w") as archive:
+                archive.writestr(f"uploads/{first_member}", first)
+                archive.writestr(f"uploads/{second_member}", second)
+            documents[env] = document
+
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with ZipFile(self.output) as bundle:
+            report = json.loads(bundle.read("comparison.json"))
+            a, b = report["attachments"]
+            self.assertEqual(bundle.read(f"test-input/{a['input']}"), first)
+            self.assertEqual(bundle.read(f"test-input/{b['input']}"), second)
+            self.assertNotEqual(a["staging_field"], b["staging_field"])
+            self.assertEqual(b["staging_archive_member"], f"uploads/2-{first_name}")
+        previous = self.output.read_bytes()
+
+        staging = documents["staging"]
+        original = staging.read_text()
+        staging.write_text(original.replace(">2-sample-abstract.pdf<", ">sample-abstract.pdf<"))
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("reuses a previously matched ZIP member", result.stdout)
+        self.assertEqual(self.output.read_bytes(), previous)
+
+        staging.write_text(original.replace(second_checksum.decode(), first_checksum.decode()))
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("XML checksum did not match", result.stdout)
+        self.assertEqual(self.output.read_bytes(), previous)
+
+    def test_absent_expected_element_requires_the_other_sides_exact_value(self):
+        schema = self.case.parent / "synthetic-attachments.xsd"
+        schema.write_text(schema.read_text().replace(
+            'name="MimeType" type="xs:string"',
+            'name="MimeType" type="xs:string" minOccurs="0"',
+        ))
+        document = self.case.parent / "training.xml"
+        self.replace_training("<att:MimeType>application/pdf</att:MimeType>", "")
+        without_element = document.read_text()
+
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Target XML differs", result.stdout)
+
+        manifest = json.loads(self.case.read_text())
+        declaration = {
+            "element": "{http://apply.grants.gov/system/Attachments-V1.0}MimeType",
+            "staging": "application/pdf",
+            "training": None,
+            "reason": "Training omits the optional MIME type in this example.",
+        }
+        manifest["expected_differences"] = [declaration]
+        self.case.write_text(json.dumps(manifest))
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with ZipFile(self.output) as bundle:
+            report = json.loads(bundle.read("comparison.json"))
+            self.assertEqual(report["expected_differences"], [declaration])
+            self.assertIn(b"MimeType", bundle.read("staging/form.xml"))
+            self.assertNotIn(b"MimeType", bundle.read("training/form.xml"))
+
+        self.replace_training("</att:FileName>", "</att:FileName><att:MimeType/>")
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("must be absent", result.stdout)
+
+        document.write_text(without_element)
+        declaration["staging"] = "text/html"
+        self.case.write_text(json.dumps(manifest))
+        result = self.run_helper()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("did not match the declared", result.stdout)
 
     def test_exact_expected_difference_does_not_hide_a_different_value(self):
         self.replace_training("application/pdf", "text/plain")

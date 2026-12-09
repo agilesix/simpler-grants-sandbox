@@ -57,9 +57,11 @@ For a real QA comparison, use the original Grants.gov XSD for the form edition.
 The helper selects exactly one target form from each XML input and validates
 both against the supplied XSD. It compares qualified element and attribute
 names, order and text. It checks declared upload names and order, ZIP bytes
-and XML checksums. A numeric Training prefix is allowed only after the
-corresponding file and its checksum match. Archive verification covers the
-listed uploads. PDF evidence covers the requested excerpts and warrants
+and XML checksums. If uploads share a filename, list each source file separately
+in XML order. The helper accepts a numeric collision prefix for those repeated
+names and checks that each XML field has its own matching ZIP member. The report
+records which field and member matched each input. Training can prefix any upload
+filename. Archive verification covers the listed uploads. PDF evidence covers the requested excerpts and warrants
 visual inspection when layout matters.
 
 The review ZIP contains the target PDFs, target XML, test uploads, a README,
@@ -77,8 +79,11 @@ The helper works with local inputs and uses the submission labels you provide.
 Review the files for synthetic data and approved content before publishing.
 
 If a verified environment-specific value differs, declare the exact values
-and why in the case JSON. This works for a unique leaf element and fails if a
-value changes from what you recorded. The report retains the declared pair.
+and why in the case JSON. Use a JSON `null` when one system omits the element.
+For an omission, the helper checks that the element is absent on that side, and
+that the other side has exactly one plain leaf with the declared text. The target
+XML in the package still shows the original difference. The report records the
+declared values or absence.
 
 ```json
 "expected_differences": [
@@ -87,6 +92,12 @@ value changes from what you recorded. The report retains the declared pair.
     "staging": "STAGING-OPP",
     "training": "TRAINING-OPP",
     "reason": "These two opportunities use different identifiers."
+  },
+  {
+    "element": "{namespace}OptionalFlag",
+    "staging": null,
+    "training": "false",
+    "reason": "Training writes the default and staging omits the unset flag."
   }
 ]
 ```
