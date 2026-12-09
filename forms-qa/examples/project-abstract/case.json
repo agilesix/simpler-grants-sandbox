@@ -1,0 +1,19 @@
+{
+  "title": "Project Abstract v1.2 (synthetic example)",
+  "form": "{http://apply.grants.gov/forms/Project_Abstract_1_2-V1.2}Project_Abstract_1_2",
+  "schema": "example.xsd",
+  "staging": {
+    "submission": "EXAMPLE-STAGING",
+    "xml": "staging.xml",
+    "pdf": "staging.pdf",
+    "download": "staging-download.zip"
+  },
+  "training": {
+    "submission": "EXAMPLE-TRAINING",
+    "xml": "training.xml",
+    "pdf": "training.pdf",
+    "download": "training-download.zip"
+  },
+  "pdf_contains": ["sample-abstract.pdf"],
+  "attachments": ["sample-abstract.pdf"]
+}

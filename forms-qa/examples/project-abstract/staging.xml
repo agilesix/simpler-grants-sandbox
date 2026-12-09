@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fixture:Application xmlns:fixture="urn:form-qa:synthetic">
+  <fixture:Cover>Example cover outside the target form</fixture:Cover>
+  <pa:Project_Abstract_1_2 xmlns:pa="http://apply.grants.gov/forms/Project_Abstract_1_2-V1.2"
+                           xmlns:att="http://apply.grants.gov/system/Attachments-V1.0"
+                           xmlns:glob="http://apply.grants.gov/system/Global-V1.0"
+                           pa:FormVersion="1.2">
+    <pa:ProjectAbstractAddAttachment>
+      <pa:AttachedFile>
+        <att:FileName>sample-abstract.pdf</att:FileName>
+        <att:MimeType>application/pdf</att:MimeType>
+        <att:FileLocation att:href="https://staging.example.invalid/fixture/sample-abstract.pdf"/>
+        <glob:HashValue glob:hashAlgorithm="SHA-1">72YItztKermPF4YBbj5y71ATQGU=</glob:HashValue>
+      </pa:AttachedFile>
+    </pa:ProjectAbstractAddAttachment>
+  </pa:Project_Abstract_1_2>
+</fixture:Application>
