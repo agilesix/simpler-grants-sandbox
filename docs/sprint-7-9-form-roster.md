@@ -6,7 +6,7 @@ description: >-
   the proposed 25 legacy migrations.
 generated:
   by: openai/codex
-  at: '2026-12-08T18:56:15.997Z'
+  at: '2026-12-11T14:32:46.797Z'
 superbee_updated_by: openai/codex
 ---
 **Sprint 7.9 proposal · December 8, 2026.** The 25 generated forms in production include **14 new legacy forms** and **11 reimplementations**. The recommended lineup adds **11 new legacy forms**, bringing the projected total to **25**. The [25-form milestone](https://github.com/HHS/simpler-grants-gov/issues/12522) counts migrations cumulatively.
@@ -90,13 +90,15 @@ The batch tables cover 36 forms. The nine additional existing forms used in the 
 
 ### Research yes/no questionnaires ([#13337](https://github.com/HHS/simpler-grants-gov/issues/13337))
 
+The [questionnaire batch status](../batches/13337.md) tracks the three-form stack, Grantor1 setup, and the separate NASA draft.
+
 | Status | Form | Edition | Ticket | Install PR | Type | % of submissions |
 | --- | --- | --- | --- | --- | --- | ---: |
-| HHS draft | Research And Related Other Project Information | [F619 v1.4](https://www.grants.gov/forms/form-items-description/fid/619) | [#13011](https://github.com/HHS/simpler-grants-gov/issues/13011) | [#13545](https://github.com/HHS/simpler-grants-gov/pull/13545) | **New** | 7.59% |
-| Waiting on shared features | PHS 398 Cover Page Supplement | [F698 v5.0](https://www.grants.gov/forms/form-items-description/fid/698) | [#13009](https://github.com/HHS/simpler-grants-gov/issues/13009) | — | **New** | 5.70% |
-| HHS draft | Research & Related Personal Data | [F357 v1.2](https://www.grants.gov/forms/form-items-description/fid/357) | [#13007](https://github.com/HHS/simpler-grants-gov/issues/13007) | [#13544](https://github.com/HHS/simpler-grants-gov/pull/13544) | **New** | 0.96% |
-| HHS draft | SBIR/STTR Information | [F787 v3.0](https://www.grants.gov/forms/form-items-description/fid/787) | [#13012](https://github.com/HHS/simpler-grants-gov/issues/13012) | [#13546](https://github.com/HHS/simpler-grants-gov/pull/13546) | **New** | 0.56% |
-| HHS draft | NASA - Other Project Information | [F303 v1.0](https://www.grants.gov/forms/form-items-description/fid/303) | [#13295](https://github.com/HHS/simpler-grants-gov/issues/13295) | [#13612](https://github.com/HHS/simpler-grants-gov/pull/13612) | **New** | <0.01% |
+| Draft · Grantor1 comparison pending | Research And Related Other Project Information | [F619 v1.4](https://www.grants.gov/forms/form-items-description/fid/619) | [#13011](https://github.com/HHS/simpler-grants-gov/issues/13011) | [#13545](https://github.com/HHS/simpler-grants-gov/pull/13545) | **New** | 7.59% |
+| Definition prep · install needs shared features | PHS 398 Cover Page Supplement | [F698 v5.0](https://www.grants.gov/forms/form-items-description/fid/698) | [#13009](https://github.com/HHS/simpler-grants-gov/issues/13009) | — | **New** | 5.70% |
+| Draft · Grantor1 comparison pending | Research & Related Personal Data | [F357 v1.2](https://www.grants.gov/forms/form-items-description/fid/357) | [#13007](https://github.com/HHS/simpler-grants-gov/issues/13007) | [#13544](https://github.com/HHS/simpler-grants-gov/pull/13544) | **New** | 0.96% |
+| Draft · Grantor1 comparison pending | SBIR/STTR Information | [F787 v3.0](https://www.grants.gov/forms/form-items-description/fid/787) | [#13012](https://github.com/HHS/simpler-grants-gov/issues/13012) | [#13546](https://github.com/HHS/simpler-grants-gov/pull/13546) | **New** | 0.56% |
+| Separate draft · fiscal years open | NASA - Other Project Information | [F303 v1.0](https://www.grants.gov/forms/form-items-description/fid/303) | [#13295](https://github.com/HHS/simpler-grants-gov/issues/13295) | [#13612](https://github.com/HHS/simpler-grants-gov/pull/13612) | **New** | <0.01% |
 
 ### Agency supplements ([#13340](https://github.com/HHS/simpler-grants-gov/issues/13340))
 
